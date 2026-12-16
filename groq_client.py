@@ -56,7 +56,8 @@ def choose(d, stage, context, options):
                     trust_env=False,
                 )
                 record["http"] = r.status_code
-                if r.status_code >= 500 and i == 0:
+                if (r.status_code >= 500 or r.status_code == 400) and i == 0:
+                    record["retry_after_http"] = r.status_code
                     continue
                 r.raise_for_status()
                 data = r.json()

@@ -1,0 +1,23 @@
+services:
+  console:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: sentinelfix-console:local
+    env_file: .env
+    environment:
+      VALIDATOR: github
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - state:/srv/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 96
+    restart: unless-stopped
+volumes:
+  state: {}

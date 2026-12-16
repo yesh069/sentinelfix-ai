@@ -1,6 +1,8 @@
+import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import sqlite3
@@ -12,6 +14,8 @@ from contextlib import closing
 from pathlib import Path
 
 from fastapi.responses import JSONResponse
+
+import hosted
 
 window: deque[float] = deque()
 stats: dict[str, float] = {"requests": 0, "errors": 0, "elapsed_ms": 0}
@@ -39,6 +43,13 @@ def readiness(db):
             sqlite3.connect(f"file:{Path(db).as_posix()}?mode=ro", uri=True)
         ) as c:
             c.execute("SELECT id FROM incidents LIMIT 1")
+        if hosted.enabled():
+            try:
+                if hosted.api("actions/workflows/validate.yml")["state"] == "active":
+                    return {"ready": True, "provider": "GitHub Actions"}
+            except Exception:
+                pass
+            return JSONResponse({"ready": False}, 503)
         docker = shutil.which("docker")
         if docker:
             subprocess.run(
@@ -55,7 +66,8 @@ def readiness(db):
 
 def authorize(request, admin):
     headers = request.headers
-    if headers.get("x-console") != "1":
+    intake = request.url.path == "/api/intake" and request.method == "POST"
+    if not intake and headers.get("x-console") != "1":
         return 403
     if request.method == "POST":
         t = time.monotonic()
@@ -69,9 +81,32 @@ def authorize(request, admin):
             or int(headers["content-length"]) > 65536
         ):
             return 413
+    if intake:
+        return 0
     if admin:
         auth = headers.get("authorization", "").encode()
         viewer = os.getenv("VIEWER_KEY", "")
+        file = os.getenv("OPERATORS_FILE", "")
+        if file and auth.startswith(b"Bearer "):
+            try:
+                records = json.loads(Path(file).read_text(encoding="utf8"))
+                entry = records.get(hashlib.sha256(auth[7:]).hexdigest())
+                if (
+                    entry
+                    and entry["expires"] > time.time()
+                    and re.fullmatch("[a-zA-Z0-9_-]{1,40}", entry["name"])
+                ):
+                    request.state.operator = entry["name"]
+                    role = entry["role"]
+                    if role in ("operator", "viewer", "reviewer"):
+                        if request.method == "GET":
+                            return 0
+                        review = request.url.path.endswith(("/approve", "/merge"))
+                        return (
+                            0 if role == ("reviewer" if review else "operator") else 403
+                        )
+            except Exception:
+                return 403
         if not secrets.compare_digest(auth, ("Bearer " + admin).encode()):
             if len(viewer) < 32 or not secrets.compare_digest(
                 auth, ("Bearer " + viewer).encode()

@@ -1,0 +1,10 @@
+*
+!/*.py
+!requirements.txt
+!web
+!web/*
+!fixtures
+!fixtures/*.py
+!examples
+!examples/*.py
+**/__pycache__

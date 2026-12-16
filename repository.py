@@ -8,6 +8,9 @@ from dotenv import load_dotenv
 load_dotenv()
 repo = os.getenv("GITHUB_REPO", "")
 token = os.getenv("GITHUB_TOKEN", "")
+branch = os.getenv("GITHUB_BASE", "main")
+if not re.fullmatch("[a-zA-Z0-9_-]{1,80}", branch):
+    raise ValueError("Invalid base branch")
 if repo and not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
     raise ValueError("Invalid repository")
 
@@ -29,7 +32,7 @@ def publish(d):
     if not repo:
         return dict(label=f"Simulated PR #{d['id']}")
     p = d["patch"]
-    base = github("GET", "branches/main")["commit"]["sha"]
+    base = github("GET", "branches/" + branch)["commit"]["sha"]
     tree = github("GET", f"git/trees/{base}?recursive=1")
     files = {f["path"]: f for f in tree["tree"]}
     original = files[p["path"]]
@@ -48,12 +51,16 @@ def publish(d):
     )["sha"]
     github("POST", "git/refs", ref="refs/heads/" + d["branch"], sha=sha)
     body = f"{d['log']} • {d['cwe']}\n{p['reason']}\n\n```diff\n{p['diff']}```\n{d['risk']}\n"
+    if d.get("hosted_url"):
+        body += f"\n[Hosted before/after run]({d['hosted_url']})\n"
+    for item in d.get("inference", []):
+        body += f"\n- {item['stage']}: {item['model']} ({item['status']})"
     for stage, checks in d["runs"].items():
         body += f"\n### {stage}\n" + "".join(
-            f"- {k}: {v['ok']}\n" for k, v in checks.items()
+            f"- {k}: {'passed' if v['ok'] else 'failed'}\n" for k, v in checks.items()
         )
     pr = github(
-        "POST", "pulls", title=d["title"], body=body, head=d["branch"], base="main"
+        "POST", "pulls", title=d["title"], body=body, head=d["branch"], base=branch
     )
     return dict(
         label=f"GitHub #{pr['number']}",
@@ -61,6 +68,7 @@ def publish(d):
         number=pr["number"],
         sha=sha,
         base=base,
+        base_ref=branch,
     )
 
 
@@ -72,9 +80,9 @@ def merge(pr):
     if (
         live["head"]["sha"] != pr["sha"]
         or live["base"]["sha"] != pr["base"]
-        or live["base"]["ref"] != "main"
+        or live["base"]["ref"] != branch
         or live["mergeable_state"] != "clean"
-        or not github("GET", "branches/main")["protected"]
+        or not github("GET", "branches/" + branch)["protected"]
     ):
         raise ValueError()
     checks = github("GET", f"commits/{pr['sha']}/check-runs?per_page=100")

@@ -1,0 +1,12 @@
+FROM python:3.13-alpine@sha256:3937bd7695668541723d8a034107e9a54b3b709dea5d2b6921a5bff06949171b
+WORKDIR /srv
+COPY requirements.txt .
+RUN apk upgrade --no-cache && pip install --no-cache-dir -r requirements.txt && python -m pip uninstall -y pip && mkdir data && chown 65534:65534 data
+COPY *.py ./
+COPY web ./web
+COPY fixtures ./fixtures
+COPY examples ./examples
+ENV VALIDATOR=github
+USER 65534
+HEALTHCHECK --interval=30s --timeout=5s CMD ["python","-c","import httpx; httpx.get('http://127.0.0.1:8765/health',trust_env=False).raise_for_status()"]
+CMD ["python","-B","-m","uvicorn","app:app","--host","0.0.0.0","--port","8765","--no-access-log"]
