@@ -150,12 +150,12 @@ async function refresh(follow = false) {
         ? "● Local demo"
         : "● GitHub";
     $("#sub").textContent = tour
-      ? "Four recorded cases | Read-only | Includes one local simulation"
+      ? "Four recorded cases | Read-only | Select a count to filter"
       : data.target + "  /  " + data.ai + " investigation";
     const open = rows.filter((x) => x.state !== "merged");
     $("#metrics").innerHTML = [
       ["◎", "Open incidents", open.length],
-      ["⚠", "Critical", open.filter((x) => x.severity === "Critical").length],
+      ["⚠", "Critical", rows.filter((x) => x.severity === "Critical").length],
       [
         "◷",
         "Awaiting approval",
@@ -168,12 +168,11 @@ async function refresh(follow = false) {
       ],
     ]
       .map(
-        ([icon, label, n]) =>
-          `<div><i>${icon}</i><span>${label}</span><b>${n}</b></div>`,
+        ([icon, label, n], i) =>
+          `<button data-filter="${["Open", "Critical", "Awaiting approval", "Merged"][i]}"><i>${icon}</i><span>${label}</span><b>${n}</b></button>`,
       )
       .join("");
     inbox();
-    detail(d);
     if (rows.some((x) => x.busy))
       timer = setTimeout(() => refresh(d?.busy != null), 1100);
   } catch (e) {
@@ -184,19 +183,32 @@ async function refresh(follow = false) {
 function inbox() {
   const f = $("#filter").value,
     q = $("#search").value.toLowerCase();
+  if (!data) return;
+  const matches = data.items.filter(
+    (d) =>
+      (f === "All incidents" ||
+        f === d.severity ||
+        (f === "Awaiting approval" && d.state === "awaiting_approval") ||
+        (f === "Merged" && d.state === "merged") ||
+        (f === "Open" && d.state !== "merged")) &&
+      ("inc-" + d.id + d.title + d.key + d.cwe).toLowerCase().includes(q),
+  );
+  for (const b of document.querySelectorAll("[data-filter]"))
+    b.setAttribute("aria-pressed", String(b.dataset.filter === f));
+  if (!matches.some((d) => d.id === selected)) {
+    selected = matches[0]?.id;
+    tab = 0;
+  }
+  if (matches.length || !data.items.length)
+    detail(matches.find((d) => d.id === selected));
+  else
+    $("#detail").innerHTML =
+      '<p class="pad">No matching incidents. Clear the search or select All incidents.</p>';
   $("#list").innerHTML =
-    data.items
-      .filter(
-        (d) =>
-          (f === "All incidents" ||
-            f === d.severity ||
-            (f === "Merged" && d.state === "merged") ||
-            (f === "Open" && d.state !== "merged")) &&
-          ("inc-" + d.id + d.title + d.key + d.cwe).toLowerCase().includes(q),
-      )
+    matches
       .map(
         (d) =>
-          `<button class="item ${d.id === selected ? "active" : ""}" data-id="${d.id}"><div class="row"><span>INC-${d.id} · ${d.key || "unknown"}</span>${badge(d)}</div><b>${d.title}</b><div class="row"><span>● ${state(d)}</span><time>${date(d.created)}</time></div></button>`,
+          `<button class="item ${d.id === selected ? "active" : ""}" data-id="${d.id}"><div class="row"><span>INC-${d.id} · ${d.key || "unknown"}</span>${badge(d)}</div><b>${d.title}</b><div class="row"><span>● ${state(d)}${tour ? " / " + (d.pr?.label || "No PR") : ""}</span><time>${date(d.created)}</time></div></button>`,
       )
       .join("") || '<p class="pad">No matching incidents.</p>';
 }
@@ -312,6 +324,15 @@ $("#home").onclick = () => {
   modal.close();
   $("#search").value = "";
   $("#filter").selectedIndex = 0;
+  inbox();
+};
+$("#metrics").onclick = (e) => {
+  const button = e.target.closest("[data-filter]");
+  if (!button || loading) return;
+  $("#search").value = "";
+  const f = $("#filter");
+  f.value =
+    f.value === button.dataset.filter ? "All incidents" : button.dataset.filter;
   inbox();
 };
 $("#search").oninput = $("#filter").onchange = inbox;
