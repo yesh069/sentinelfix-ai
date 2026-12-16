@@ -5,6 +5,7 @@
     content="width=device-width,initial-scale=1"
   /><title>SentinelFix AI · Incident console</title
   ><link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/review.css" />
   <header>
     <nav>
       <strong
@@ -18,9 +19,11 @@
             d="M6 19H13L16 11L20 26L23 17H30"
           /></svg
         >SentinelFix <small>AI</small></strong
-      ><button id="home">Incidents</button
-      ><button id="activity">Activity</button
-      ><button id="settings">Settings</button><span id="mode"></span>
+      ><button id="home">Incidents</button><button id="files">Repository</button
+      ><button id="trends">Trends</button><button id="activity">Activity</button
+      ><button id="settings">Settings</button
+      ><button id="theme" aria-label="Switch theme">◐</button
+      ><span id="mode"></span>
     </nav>
   </header>
   <main>
@@ -61,5 +64,7 @@
     <div id="content"></div>
   </dialog>
   <div id="error" role="alert"></div>
+  <div id="printout"></div>
+  <script src="/review.js"></script>
   <script src="/ui.js"></script>
 </html>

@@ -18,11 +18,15 @@ def test_runner_protocol(monkeypatch, tmp_path, capsys):
 
     def capture(args, **kwargs):
         commands.append(args)
-        return SimpleNamespace(returncode=0, stdout="test protocol", stderr="")
+        return SimpleNamespace(
+            returncode=0,
+            stdout='{"results":{}}' if args[0] == "detect-secrets" else "test protocol",
+            stderr="",
+        )
 
     monkeypatch.setattr(subprocess, "run", capture)
     __import__("runner")
-    assert len(commands) == 2
+    assert len(commands) == 3
     assert json.loads(capsys.readouterr().out)["Dependencies"]["ok"]
 
 

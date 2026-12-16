@@ -32,6 +32,19 @@ hits = [
     and isinstance(n.value, str)
     and n.value.startswith(("FAKE_", "ghp_", "sk-", "AKIA"))
 ]
+scan = subprocess.run(
+    ["detect-secrets", "scan", "--no-verify", "--all-files", p["path"], p["testpath"]],
+    capture_output=True,
+    text=True,
+    timeout=20,
+)
+findings = json.loads(scan.stdout)["results"] if scan.returncode == 0 else None
+results["Credential scan"] = dict(
+    ok=findings == {},
+    command="detect-secrets scan --no-verify --all-files",
+    status=scan.returncode,
+    output="Scanner error" if findings is None else f"Files flagged: {len(findings)}",
+)
 results["Secrets"] = dict(
     ok=not hits, command="AST literal prefix check", output=f"Flagged lines: {hits}"
 )

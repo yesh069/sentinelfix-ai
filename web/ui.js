@@ -45,16 +45,19 @@ function error(e) {
   setTimeout(() => ($("#error").textContent = ""), 6000);
 }
 async function api(path = "", body) {
-  const r = await fetch("/api/incidents" + path, {
-    method: body ? "POST" : "GET",
-    headers: {
-      "X-Console": "1",
-      "X-Approve": path.endsWith("/approve") ? String(selected) : "",
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + key,
+  const r = await fetch(
+    path.startsWith("/api/") ? path : "/api/incidents" + path,
+    {
+      method: body ? "POST" : "GET",
+      headers: {
+        "X-Console": "1",
+        "X-Approve": path.endsWith("/approve") ? String(selected) : "",
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+      },
+      body: body && JSON.stringify(body),
     },
-    body: body && JSON.stringify(body),
-  });
+  );
   if (r.status === 401) {
     key = await new Promise((resolve) => {
       show(
@@ -160,7 +163,7 @@ function detail(d) {
       detected: ["investigate", "Investigate"],
       failed: ["investigate", "Retry investigation"],
       investigating: ["patch", "Generate patch"],
-      patch_proposed: ["validate", "Validate in Docker"],
+      patch_proposed: ["validate", "Validate · " + data.validator],
       validation_failed: ["validate", "Retry validation"],
       awaiting_approval: pr
         ? ["approve", "Approve patch"]
@@ -206,19 +209,20 @@ function detail(d) {
       d.risk +
       "</p>";
   if (tab === 3 && pr)
-    body = `<h3>${pr.url ? '<a href="' + encodeURI(pr.url) + '" target="_blank" rel="noopener">' + pr.label + "</a>" : pr.label}</h3><p>${d.branch} → main</p><h3>${d.approval ? "Approved by " + d.approval.actor : "Human approval required"}</h3><p>${d.risk} ${demo() ? "This simulation changes no remote files." : ""}</p>`;
+    body = `<h3>${pr.url ? '<a href="' + encodeURI(pr.url) + '" target="_blank" rel="noopener">' + pr.label + "</a>" : pr.label}</h3><p>${d.branch} → ${pr.base_ref || "main"}</p><h3>${d.approval ? "Approved by " + d.approval.actor : "Human approval required"}</h3><p>${d.risk} ${demo() ? "This simulation changes no remote files." : ""}</p>`;
   if (tab === 4) body = events([d]);
   if (tab === 0 && a) body += `<h3>Investigation activity</h3>${events([d])}`;
+  body = supplement(d) + body;
   $("#detail").innerHTML =
-    `<div class="pad"><div class="row"><span>INC-${d.id} &nbsp; / &nbsp; ${d.category} &nbsp; ${badge(d)}</span><small>${state(d)}</small></div><h2>${d.title}</h2><span>${d.key || "unknown"} · Python · ${d.target}</span><div class="steps">${["Detect", "Patch", "Validate", "Review", "Merge"].map((s, i) => '<div class="' + (i <= stage(d) ? "done" : "") + '">' + s + "</div>").join("")}</div></div><div class="tabs">${["Investigation", "Patch", "Validation", "Pull request", "Audit"].map((s, i) => '<button data-tab="' + i + '" class="' + (tab === i ? "active" : "") + '">' + s + "</button>").join("")}</div><div class="body">${d.error ? '<p class="badge Critical">' + d.error + "</p>" : ""}${body || "<h3>" + (d.busy ? "Working…" : "No results yet") + "</h3><p>Complete the current step to continue.</p>"}</div><footer class="row"><button id="report">↓ Report</button>${d.busy ? "<button disabled>" + d.busy + " in progress…</button>" : action ? '<button class="primary" data-action="' + action + '">' + label + " →</button>" : '<small class="ok">✓ ' + (demo() ? "Simulated merge complete" : "Merged") + "</small>"}</footer>`;
+    `<div class="pad"><div class="row"><span>INC-${d.id} &nbsp; / &nbsp; ${d.category} &nbsp; ${badge(d)}</span><small>${state(d)}</small></div><h2>${d.title}</h2><span>${d.key || "unknown"} · Python · ${d.target}</span><div class="steps">${["Detect", "Patch", "Validate", "Review", "Merge"].map((s, i) => '<div class="' + (i <= stage(d) ? "done" : "") + '">' + s + "</div>").join("")}</div></div><div class="tabs">${["Investigation", "Patch", "Validation", "Pull request", "Audit"].map((s, i) => '<button data-tab="' + i + '" class="' + (tab === i ? "active" : "") + '">' + s + "</button>").join("")}</div><div class="body">${d.error ? '<p class="badge Critical">' + d.error + "</p>" : ""}${body || "<h3>" + (d.busy ? "Working…" : "No results yet") + "</h3><p>Complete the current step to continue.</p>"}</div><footer class="row"><div class="tools"><button id="report">↓ JSON</button><button id="pdf">Print / PDF</button>${actions(d)}</div>${d.busy ? "<button disabled>" + d.busy + " in progress…</button>" : action ? '<button class="primary" data-action="' + action + '">' + label + " →</button>" : d.state !== "merged" ? "<small>Review required</small>" : '<small class="ok">✓ ' + (demo() ? "Simulated merge complete" : "Merged") + "</small>"}</footer>`;
 }
 function show(html) {
   $("#content").innerHTML = html;
-  modal.showModal();
+  if (!modal.open) modal.showModal();
 }
 $("#add").onclick = () =>
   show(
-    "<h2>New incident</h2><h3>Run a synthetic scenario</h3>" +
+    '<h2>New incident</h2><button id="custom" class="primary">Analyze a Python function</button><h3>Run a synthetic scenario</h3>' +
       Object.entries(data.scenarios)
         .map(
           ([k, v]) =>
@@ -235,7 +239,9 @@ $("#settings").onclick = () =>
       data.target +
       "<h3>Investigation</h3>" +
       data.ai +
-      " · fixture templates<h3>Validation</h3>Docker · pytest · Bandit · local AST checks. CVE feed unavailable.<p>Configure integrations in .env and restart the server.</p>",
+      " · constrained Python repairs<h3>Validation</h3>" +
+      data.validator +
+      " · pytest · Bandit · detect-secrets · AST checks. CVE feed unavailable in sandbox.<p>Use Repository to browse permitted modules. Set GITHUB_REPO and credentials on the server to change targets.</p><button id=connection>Check connection</button><p id=health role=status></p>",
   );
 $("#home").onclick = () => {
   modal.close();
@@ -249,6 +255,16 @@ document.onclick = async (e) => {
   if (!b || loading) return;
   const x = b.dataset;
   try {
+    await extra(b);
+    if (b.id === "connection") {
+      const r = await api("/api/ready");
+      const index = await api("/api/workspace");
+      $("#health").textContent =
+        (r.ready ? "Validator ready" : "Unavailable") +
+        " · " +
+        index.files.length +
+        " module paths";
+    }
     if (x.id) {
       selected = +x.id;
       tab = Math.min(3, stage(data.items.find((d) => d.id === selected)));
@@ -277,7 +293,9 @@ document.onclick = async (e) => {
     }
     if (x.action) {
       if (
-        ["approve", "merge", "pr"].includes(x.action) &&
+        (["approve", "merge", "pr", "reject"].includes(x.action) ||
+          (data.validator === "GitHub Actions" &&
+            ["validate", "autofix"].includes(x.action))) &&
         !confirm(
           b.textContent + " INC-" + selected + " on " + data.target + "?",
         )

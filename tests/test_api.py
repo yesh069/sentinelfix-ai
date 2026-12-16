@@ -9,6 +9,11 @@ from fastapi.testclient import TestClient
 folder = tempfile.TemporaryDirectory()
 os.environ.update(
     GROQ_API_KEY="",
+    GITHUB_BASE="main",
+    AUDIT_KEY="",
+    WEBHOOK_SECRET="",
+    OPERATORS_FILE="",
+    VIEWER_KEY="",
     VALIDATOR="docker",
     SF_DB=str(Path(folder.name) / "test.db"),
     GITHUB_REPO="",

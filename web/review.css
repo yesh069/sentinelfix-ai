@@ -1,0 +1,155 @@
+#printout {
+  display: none;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.split section {
+  min-width: 0;
+}
+.split pre {
+  height: calc(100% - 50px);
+  margin-top: 8px;
+  border-left: 4px solid #c86078;
+}
+.split section + section pre {
+  border-color: #12b892;
+}
+#contract {
+  width: auto;
+}
+footer,
+.tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+footer button {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+#content label {
+  display: block;
+  margin-top: 12px;
+}
+#content h2 {
+  margin-bottom: 10px;
+}
+#content pre,
+#content textarea {
+  font-size: 13px;
+}
+#content p {
+  margin: 10px 0;
+}
+#content button {
+  margin-top: 6px;
+}
+meter {
+  width: 52%;
+  accent-color: #5947dc;
+}
+nav {
+  gap: 18px;
+}
+#theme {
+  font-size: 21px;
+}
+:focus-visible {
+  outline: 3px solid #8276ee;
+  outline-offset: 2px;
+}
+body.night {
+  background: #111827;
+  color: #edf2ff;
+  color-scheme: dark;
+}
+.night
+  :is(
+    header,
+    article,
+    aside,
+    dialog,
+    nav button,
+    button:not(.primary),
+    input,
+    select,
+    textarea,
+    .tabs button,
+    footer,
+    #metrics,
+    #search
+  ) {
+  background: #1c2538;
+  color: #e6ebfc;
+  border-color: #37445c;
+}
+.night :is(span:not(.badge), p, time, .steps div) {
+  color: #c6d1e3;
+}
+.night :is(.item:hover, .item.active, button:hover) {
+  background: #333956;
+  color: white;
+}
+.night pre {
+  background: #101726;
+}
+.night pre span.plus {
+  color: #82edbf;
+}
+.night pre span.minus {
+  color: #ffa8ac;
+}
+@media (max-width: 950px) {
+  nav {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 12px;
+    padding: 10px 0;
+  }
+  nav button {
+    min-height: 32px;
+  }
+  strong {
+    margin: 0;
+  }
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 550px) {
+  nav {
+    gap: 10px;
+  }
+  nav button {
+    font-size: 12px;
+  }
+  #mode {
+    margin: 0;
+  }
+  footer .tools {
+    width: 100%;
+  }
+}
+@media print {
+  body > *:not(#printout) {
+    display: none !important;
+  }
+  #printout {
+    display: block;
+    color: black;
+    background: white;
+  }
+  #printout * {
+    color: black;
+    background: white;
+  }
+  #printout pre {
+    border: 1px solid #aaa;
+  }
+  #printout .event {
+    break-inside: avoid;
+  }
+}

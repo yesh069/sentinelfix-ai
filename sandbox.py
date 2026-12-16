@@ -2,7 +2,7 @@ import json
 import subprocess
 import uuid
 
-checks = {"Tests", "Bandit", "Secrets", "Dependencies"}
+checks = {"Credential scan", "Tests", "Bandit", "Secrets", "Dependencies"}
 
 
 def validate(p):
@@ -56,11 +56,34 @@ def passed(r):
         return False
 
 
+def retryable(r):
+    """Only a completed regression failure can trigger an alternate repair."""
+    try:
+        return (
+            all(set(r[s]) == checks for s in ("before", "after"))
+            and all(
+                r[s][k]["ok"] is True
+                for s in ("before", "after")
+                for k in checks - {"Tests"}
+            )
+            and all(
+                r[s]["Tests"].get("status") == 1
+                and "test_regression" in r[s]["Tests"]["output"]
+                and "1 failed, 1 passed" in r[s]["Tests"]["output"]
+                for s in ("before", "after")
+            )
+        )
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
 def _complete(r):
     return (
         all(set(r.get(s, {})) == checks for s in ("before", "after"))
         and r["before"]["Bandit"].get("status") in (0, 1)
         and r["before"]["Tests"].get("status") == 1
+        and all(r["after"][k].get("status") == 0 for k in ("Tests", "Bandit"))
+        and all(r[s]["Credential scan"]["status"] == 0 for s in ("before", "after"))
         and r["before"]["Dependencies"].get("ok") is True
         and "1 failed, 1 passed" in r["before"]["Tests"]["output"]
         and "2 passed" in r["after"]["Tests"]["output"]

@@ -1,4 +1,4 @@
 [run]
-source = app, cases, operations, policy, provider, repository, sandbox, runner, start
+source = app, cases, operations, policy, provider, repository, sandbox, runner, start, groq_client, functional, hosted, integrations, maintenance
 [report]
 show_missing = True
