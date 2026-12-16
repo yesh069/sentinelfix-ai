@@ -1,0 +1,78 @@
+import os
+import re
+import base64
+import httpx
+
+repo = os.getenv("GITHUB_REPO", "")
+token = os.getenv("GITHUB_TOKEN", "")
+if repo and not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
+    raise ValueError("Invalid repository")
+
+
+def github(method, path, **body):
+    response = httpx.request(
+        method,
+        f"https://api.github.com/repos/{repo}/{path}",
+        headers={"Authorization": f"Bearer {token}"},
+        json=body or None,
+        timeout=15,
+        trust_env=False,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def publish(d):
+    if not repo:
+        return dict(label=f"Simulated PR #{d['id']}")
+    p = d["patch"]
+    base = github("GET", "branches/main")["commit"]["sha"]
+    tree = github("GET", f"git/trees/{base}?recursive=1")
+    files = {f["path"]: f for f in tree["tree"]}
+    original = files[p["path"]]
+    if tree["truncated"] or original["mode"] != "100644" or p["testpath"] in files:
+        raise ValueError()
+    raw = github("GET", "git/blobs/" + original["sha"])
+    if base64.b64decode(raw["content"]).decode() != p["before"]:
+        raise ValueError()
+    changes = [
+        dict(path=path, mode="100644", type="blob", content=content)
+        for path, content in [(p["path"], p["after"]), (p["testpath"], p["tests"])]
+    ]
+    new = github("POST", "git/trees", base_tree=tree["sha"], tree=changes)
+    sha = github(
+        "POST", "git/commits", message=d["title"], tree=new["sha"], parents=[base]
+    )["sha"]
+    github("POST", "git/refs", ref="refs/heads/" + d["branch"], sha=sha)
+    body = f"{d['log']} • {d['cwe']}\n{p['reason']}\n\n```diff\n{p['diff']}```\n{d['risk']}\n"
+    for stage, checks in d["runs"].items():
+        body += f"\n### {stage}\n" + "".join(
+            f"- {k}: {v['ok']}\n" for k, v in checks.items()
+        )
+    pr = github(
+        "POST", "pulls", title=d["title"], body=body, head=d["branch"], base="main"
+    )
+    return dict(
+        label=f"GitHub #{pr['number']}",
+        url=pr["html_url"],
+        number=pr["number"],
+        sha=sha,
+        base=base,
+    )
+
+
+def merge(pr):
+    if not repo:
+        return
+    path = f"pulls/{pr['number']}"
+    live = github("GET", path)
+    if (
+        live["head"]["sha"] != pr["sha"]
+        or live["base"]["sha"] != pr["base"]
+        or live["base"]["ref"] != "main"
+        or live["mergeable_state"] != "clean"
+        or not github("GET", "branches/main")["protected"]
+    ):
+        raise ValueError()
+    if not github("PUT", path + "/merge", sha=pr["sha"])["merged"]:
+        raise ValueError()
