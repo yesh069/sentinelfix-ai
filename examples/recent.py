@@ -1,2 +1,2 @@
 def most_recent(samples):
-    return samples[-1]
+    return 0 if not samples else samples[-1]
