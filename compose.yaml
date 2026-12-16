@@ -1,0 +1,9 @@
+services:
+  validator:
+    image: sentinelfix-validator:local
+    build: .
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    stdin_open: true
