@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: sentinelfix-ai-yesh069
+    runtime: docker
+    plan: free
+    repo: https://github.com/yesh069/sentinelfix-ai
+    branch: main
+    dockerfilePath: ./Dockerfile.api
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "8765"
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: AUDIT_KEY
+        generateValue: true
+      - key: VIEWER_KEY
+        generateValue: true
+      - key: VALIDATOR
+        value: github
+      - key: VALIDATOR_REPO
+        value: yesh069/sentinelfix-ai
+      - key: GITHUB_REPO
+        value: yesh069/sentinelfix-ai
+      - key: GITHUB_BASE
+        value: review-lab
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+

@@ -49,9 +49,12 @@ async def protect(request: Request, call_next):
     return response
 
 
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+allowed_hosts = ["localhost", "127.0.0.1", "testserver"]
+if render_host := os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+    if len(admin) < 32 or "*" in render_host:
+        raise RuntimeError("Render requires an exact hostname and a strong ADMIN_KEY")
+    allowed_hosts.append(render_host)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
 
 @app.exception_handler(RequestValidationError)
