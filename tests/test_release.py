@@ -188,7 +188,9 @@ def test_repository(monkeypatch):
     assert app.integrations.remote_status(dict(number=1, sha="h", base="b"))["current"]
 
 
-@pytest.mark.parametrize("mode", ["ok", "failed", "tampered"])
+@pytest.mark.parametrize(
+    "mode", ["ok", "failed", "tampered", "invalid_location", "oversize"]
+)
 def test_remote(monkeypatch, mode):
     monkeypatch.setenv("VALIDATOR", "github")
     monkeypatch.setenv("VALIDATOR_REPO", "org/demo")
@@ -230,7 +232,11 @@ def test_remote(monkeypatch, mode):
             code,
             request=httpx.Request(method, endpoint),
             json=payload,
-            headers={"location": "https://storage.example.invalid/file"},
+            headers={
+                "location": "invalid"
+                if mode == "invalid_location"
+                else "https://storage.example.invalid/file"
+            },
         )
 
     def download(endpoint, **kw):
@@ -247,6 +253,10 @@ def test_remote(monkeypatch, mode):
                     }
                 ),
             )
+        if mode == "oversize":
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("validation.json", "x" * 60001)
         return httpx.Response(
             200, request=httpx.Request("GET", endpoint), content=buf.getvalue()
         )

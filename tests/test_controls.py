@@ -121,6 +121,8 @@ def test_github_contract(monkeypatch, failure):
         branch="proposal",
         cwe="",
         runs={"before": {}},
+        hosted_url="https://github.com/example/demo/actions/runs/1",
+        inference=[dict(stage="repair", model="test", status="mock")],
     )
     calls = []
 
