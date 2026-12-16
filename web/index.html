@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>SentinelFix AI · Incident console</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header>
+    <nav>
+      <strong
+        ><svg width="33" height="36" viewBox="0 0 36 38">
+          <path fill="#5746dc" d="M18 1L34 7V18Q33 30 18 37Q3 30 2 18V7Z" />
+          <path
+            fill="none"
+            stroke="white"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+            d="M6 19H13L16 11L20 26L23 17H30"
+          /></svg
+        >SentinelFix <small>AI</small></strong
+      ><button id="home">Incidents</button
+      ><button id="activity">Activity</button
+      ><button id="settings">Settings</button><span id="mode"></span>
+    </nav>
+  </header>
+  <main>
+    <div class="row">
+      <div>
+        <h1>Incident console</h1>
+        <span id="sub">Loading workspace…</span>
+      </div>
+      <button class="primary" id="add">＋ New incident</button>
+    </div>
+    <div id="metrics"></div>
+    <div id="workspace">
+      <aside>
+        <div class="row">
+          <h2>Inbox</h2>
+          <select aria-label="Filter incidents" id="filter">
+            <option>All incidents</option>
+            <option>Open</option>
+            <option>Critical</option>
+            <option>High</option>
+            <option>Medium</option>
+            <option>Merged</option>
+          </select>
+        </div>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search incidents…"
+          aria-label="Search incidents"
+        />
+        <div id="list"></div>
+      </aside>
+      <article id="detail"></article>
+    </div>
+  </main>
+  <dialog>
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <div id="content"></div>
+  </dialog>
+  <div id="error" role="alert"></div>
+  <script src="/ui.js"></script>
+</html>

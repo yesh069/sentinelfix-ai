@@ -1,0 +1,278 @@
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog");
+let data,
+  selected,
+  tab = 0,
+  key = "",
+  timer,
+  loading = false;
+const escapeText = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+const date = (s) =>
+  new Date(s).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+const badge = (d) => `<span class="badge ${d.severity}">${d.severity}</span>`;
+const state = (d) => d.state.replaceAll("_", " ");
+const demo = () => data.target === "Local simulation";
+const stage = (d) =>
+  d.state === "merged"
+    ? 4
+    : d.pr
+      ? 3
+      : d.runs || d.busy === "validate"
+        ? 2
+        : d.patch
+          ? 1
+          : 0;
+function error(e) {
+  $("#error").textContent = e.message;
+  setTimeout(() => ($("#error").textContent = ""), 6000);
+}
+async function api(path = "", body) {
+  const r = await fetch("/api/incidents" + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "X-Console": "1",
+      "X-Approve": path.endsWith("/approve") ? String(selected) : "",
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + key,
+    },
+    body: body && JSON.stringify(body),
+  });
+  if (r.status === 401) {
+    key = prompt("Enter console admin key");
+    if (key) return api(path, body);
+  }
+  const j = await r.json();
+  if (!r.ok)
+    throw Error(typeof j.detail === "string" ? j.detail : "Request rejected");
+  return j;
+}
+async function refresh(follow = false) {
+  clearTimeout(timer);
+  try {
+    data = await api();
+    const rows = data.items;
+    selected ??= rows[0]?.id;
+    const d = rows.find((x) => x.id === selected);
+    if (follow && d) tab = Math.min(3, stage(d));
+    $("#mode").textContent = demo() ? "● Local demo" : "● GitHub";
+    $("#sub").textContent = data.target + "  /  " + data.ai + " investigation";
+    const open = rows.filter((x) => x.state !== "merged");
+    $("#metrics").innerHTML = [
+      ["◎", "Open incidents", open.length],
+      ["⚠", "Critical", open.filter((x) => x.severity === "Critical").length],
+      [
+        "◷",
+        "Awaiting approval",
+        open.filter((x) => x.state === "awaiting_approval").length,
+      ],
+      ["✓", demo() ? "Simulated merges" : "Merged", rows.length - open.length],
+    ]
+      .map(
+        ([icon, label, n]) =>
+          `<div><i>${icon}</i><span>${label}</span><b>${n}</b></div>`,
+      )
+      .join("");
+    inbox();
+    detail(d);
+    if (rows.some((x) => x.busy))
+      timer = setTimeout(() => refresh(d?.busy != null), 1100);
+  } catch (e) {
+    error(e);
+    timer = setTimeout(() => refresh(), 5000);
+  }
+}
+function inbox() {
+  const f = $("#filter").value,
+    q = $("#search").value.toLowerCase();
+  $("#list").innerHTML =
+    data.items
+      .filter(
+        (d) =>
+          (f === "All incidents" ||
+            f === d.severity ||
+            (f === "Merged" && d.state === "merged") ||
+            (f === "Open" && d.state !== "merged")) &&
+          ("inc-" + d.id + d.title + d.key + d.cwe).toLowerCase().includes(q),
+      )
+      .map(
+        (d) =>
+          `<button class="item ${d.id === selected ? "active" : ""}" data-id="${d.id}"><div class="row"><span>INC-${d.id} · ${d.key || "unknown"}</span>${badge(d)}</div><b>${d.title}</b><div class="row"><span>● ${state(d)}</span><time>${date(d.created)}</time></div></button>`,
+      )
+      .join("") || '<p class="pad">No matching incidents.</p>';
+}
+const events = (rows) =>
+  rows
+    .flatMap((d) => d.audit.map((a) => ({ ...a, id: d.id })))
+    .sort((a, b) => b.time.localeCompare(a.time))
+    .map(
+      (a) =>
+        `<div class="event">INC-${a.id} · ${a.event}<br><time>${date(a.time)} · ${a.state}</time></div>`,
+    )
+    .join("");
+function detail(d) {
+  if (!d) {
+    $("#detail").innerHTML = '<p class="pad">Create an incident to begin.</p>';
+    return;
+  }
+  const a = d.analysis,
+    p = d.patch,
+    r = d.runs,
+    pr = d.pr;
+  const [action, label] =
+    {
+      detected: ["investigate", "Investigate"],
+      failed: ["investigate", "Retry investigation"],
+      investigating: ["patch", "Generate patch"],
+      patch_proposed: ["validate", "Validate in Docker"],
+      validation_failed: ["validate", "Retry validation"],
+      awaiting_approval: pr
+        ? ["approve", "Approve patch"]
+        : ["pr", demo() ? "Create simulated PR" : "Create GitHub PR"],
+      approved: ["merge", demo() ? "Simulate merge" : "Merge on GitHub"],
+    }[d.state] || [];
+  let body = "";
+  if (tab === 0)
+    body =
+      `<h3>Incident evidence</h3><p>${d.origin} · ${date(d.created)}</p><pre>${d.log}</pre>` +
+      (a
+        ? `<h3>Root cause · ${d.cwe || d.category}</h3><p>${a.reason}</p><pre>${a.path}:${a.line}  ${escapeText(a.source)}</pre><p>Confidence · ${a.confidence}</p>${d.advice ? "<h3>Model suggestion · unverified</h3><p>" + escapeText(d.advice) + "</p>" : ""}`
+        : "<h3>Source correlation pending</h3><p>Investigate this event to locate the affected Python function and review the evidence before generating a fix.</p>");
+  if (tab === 1 && p)
+    body = `<h3>${d.branch} · proposed</h3><p>${p.reason}</p><pre>${p.diff
+      .split("\n")
+      .map(
+        (l) =>
+          '<span class="' +
+          (l.startsWith("+") ? "plus" : l.startsWith("-") ? "minus" : "") +
+          '">' +
+          escapeText(l) +
+          "</span>",
+      )
+      .join("")}</pre>`;
+  if (tab === 2 && r)
+    body =
+      ["before", "after"]
+        .map(
+          (s) =>
+            "<h3>" +
+            (s === "before" ? "Baseline" : "Patched") +
+            "</h3>" +
+            Object.entries(r[s])
+              .map(
+                ([k, v]) =>
+                  `<details><summary>${k} · <span class="badge ${v.ok ? "ok" : "Critical"}">${v.ok ? "Passed" : "Failed"}</span></summary><pre>${escapeText(v.command + "\n" + v.output)}</pre></details>`,
+              )
+              .join(""),
+        )
+        .join("") +
+      "<h3>Residual risk</h3><p>" +
+      d.risk +
+      "</p>";
+  if (tab === 3 && pr)
+    body = `<h3>${pr.url ? '<a href="' + encodeURI(pr.url) + '" target="_blank" rel="noopener">' + pr.label + "</a>" : pr.label}</h3><p>${d.branch} → main</p><h3>${d.approval ? "Approved by " + d.approval.actor : "Human approval required"}</h3><p>${d.risk} ${demo() ? "This simulation changes no remote files." : ""}</p>`;
+  if (tab === 4) body = events([d]);
+  $("#detail").innerHTML =
+    `<div class="pad"><div class="row"><span>INC-${d.id} &nbsp; / &nbsp; ${d.category} &nbsp; ${badge(d)}</span><small>${state(d)}</small></div><h2>${d.title}</h2><span>${d.key || "unknown"} · Python · ${d.target}</span><div class="steps">${["Detect", "Patch", "Validate", "Review", "Merge"].map((s, i) => '<div class="' + (i <= stage(d) ? "done" : "") + '">' + s + "</div>").join("")}</div></div><div class="tabs">${["Investigation", "Patch", "Validation", "Pull request", "Audit"].map((s, i) => '<button data-tab="' + i + '" class="' + (tab === i ? "active" : "") + '">' + s + "</button>").join("")}</div><div class="body">${d.error ? '<p class="badge Critical">' + d.error + "</p>" : ""}${body || "<h3>" + (d.busy ? "Working…" : "No results yet") + "</h3><p>Complete the current step to continue.</p>"}</div><footer class="row"><button id="report">↓ Report</button>${d.busy ? "<button disabled>" + d.busy + " in progress…</button>" : action ? '<button class="primary" data-action="' + action + '">' + label + " →</button>" : '<small class="ok">✓ ' + (demo() ? "Simulated merge complete" : "Merged") + "</small>"}</footer>`;
+}
+function show(html) {
+  $("#content").innerHTML = html;
+  modal.showModal();
+}
+$("#add").onclick = () =>
+  show(
+    "<h2>New incident</h2><h3>Run a synthetic scenario</h3>" +
+      Object.entries(data.scenarios)
+        .map(
+          ([k, v]) =>
+            '<button class="item" data-case="' + k + '">' + v + " →</button>",
+        )
+        .join("") +
+      '<h3>Import synthetic evidence</h3><p>Only the matched scenario is retained.</p><input type="file" id="file"><textarea id="log" maxlength="32000" placeholder="Paste log, trace or scanner text"></textarea><button id="import" class="primary">Import incident</button>',
+  );
+$("#activity").onclick = () =>
+  show("<h2>Recent activity</h2>" + events(data.items));
+$("#settings").onclick = () =>
+  show(
+    "<h2>Settings</h2><h3>Repository</h3>" +
+      data.target +
+      "<h3>Investigation</h3>" +
+      data.ai +
+      " · fixture templates<h3>Validation</h3>Docker · pytest · Bandit · local AST checks. CVE feed unavailable.<p>Configure integrations in .env and restart the server.</p>",
+  );
+$("#home").onclick = () => {
+  $("#search").value = "";
+  $("#filter").selectedIndex = 0;
+  inbox();
+};
+$("#search").oninput = $("#filter").onchange = inbox;
+document.onclick = async (e) => {
+  const b = e.target.closest("button");
+  if (!b || loading) return;
+  const x = b.dataset;
+  try {
+    if (x.id) {
+      selected = +x.id;
+      tab = Math.min(3, stage(data.items.find((d) => d.id === selected)));
+      await refresh();
+      if (innerWidth < 850) $("#detail").scrollIntoView();
+    }
+    if (x.tab) {
+      tab = +x.tab;
+      detail(data.items.find((d) => d.id === selected));
+    }
+    if (x.case || b.id === "import") {
+      loading = true;
+      const file = $("#file").files[0];
+      if (!x.case && file?.size > 32000) throw Error("File exceeds 32 KB");
+      const d = await api(
+        "",
+        x.case
+          ? { case: x.case }
+          : { log: file ? await file.text() : $("#log").value },
+      );
+      selected = d.id;
+      modal.close();
+      $("#home").onclick();
+      await refresh(true);
+    }
+    if (x.action) {
+      if (
+        ["approve", "merge", "pr"].includes(x.action) &&
+        !confirm(
+          b.textContent + " INC-" + selected + " on " + data.target + "?",
+        )
+      )
+        return;
+      loading = true;
+      b.disabled = true;
+      await api("/" + selected + "/" + x.action, {});
+      await refresh(true);
+    }
+    if (b.id === "report") {
+      const d = await api("/" + selected + "/report"),
+        link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }),
+      );
+      link.download = "INC-" + selected + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+  } catch (e) {
+    error(e);
+    b.disabled = false;
+  } finally {
+    loading = false;
+  }
+};
+refresh();
