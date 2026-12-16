@@ -1,5 +1,7 @@
 # SentinelFix AI
 
+[Explore the public console](https://sentinelfix-ai-yesh069.onrender.com/) | [Illustrated walkthrough (PDF)](web/guide.pdf)
+
 [![Verify](https://github.com/yesh069/sentinelfix-ai/actions/workflows/verify.yml/badge.svg)](https://github.com/yesh069/sentinelfix-ai/actions/workflows/verify.yml)
 [Runnable release and video](https://github.com/yesh069/sentinelfix-ai/releases/latest) · [Codex evidence](CODEX_EVIDENCE.md) · [Checklist](CHECKLIST.md) · [Test report](TEST_REPORT.md)
 
