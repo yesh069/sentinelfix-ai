@@ -1,15 +1,16 @@
+import importlib
 import os
 import tempfile
 from pathlib import Path
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 folder = tempfile.TemporaryDirectory()
 os.environ.update(
     SF_DB=str(Path(folder.name) / "test.db"), GITHUB_REPO="", AI_URL="", ADMIN_KEY=""
 )
-import app
+app = importlib.import_module("app")
 
 client = TestClient(app.app, headers={"x-console": "1"})
 url = "/api/incidents"

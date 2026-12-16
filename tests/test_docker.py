@@ -1,6 +1,7 @@
-from cases import cases, proposal
-from sandbox import validate, passed
 import pytest
+
+from cases import cases, proposal
+from sandbox import passed, validate
 
 
 @pytest.mark.parametrize("key", cases)
