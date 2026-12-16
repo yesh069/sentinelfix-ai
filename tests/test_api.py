@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 
 folder = tempfile.TemporaryDirectory()
 os.environ.update(
-    SF_DB=str(Path(folder.name) / "test.db"), GITHUB_REPO="", AI_URL="", ADMIN_KEY=""
+    GROQ_API_KEY="",
+    VALIDATOR="docker",
+    SF_DB=str(Path(folder.name) / "test.db"),
+    GITHUB_REPO="",
+    AI_URL="",
+    ADMIN_KEY="",
 )
 app = importlib.import_module("app")
 

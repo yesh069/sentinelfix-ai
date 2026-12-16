@@ -1,6 +1,7 @@
 import hashlib
 import json
 
+import functional
 from cases import proposal
 from sandbox import passed
 
@@ -25,15 +26,21 @@ def assess(d):
             if high
             else ""
         )
-        + "Fixture scope only. No offline CVE feed. "
+        + "Isolated module only. No offline CVE feed. "
         + d["patch"]["reason"]
     )
+
+
+def expected(d):
+    if d.get("function"):
+        return functional.build(d["function"], d["plan"])
+    return proposal(d["key"])
 
 
 def ready(d):
     return (
         passed(d.get("runs", {}))
         and d.get("validated") == digest(d["patch"])
-        and d["patch"] == proposal(d["key"])
+        and d["patch"] == expected(d)
         and d.get("risk") == assess(d)
     )

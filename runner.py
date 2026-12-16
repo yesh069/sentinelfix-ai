@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 p = json.load(sys.stdin)
-Path("fixtures").mkdir()
+Path(p["path"]).parent.mkdir(exist_ok=True)
 Path(p["path"]).write_text(p["code"])
 Path(p["testpath"]).write_text(p["tests"])
 results = {}
