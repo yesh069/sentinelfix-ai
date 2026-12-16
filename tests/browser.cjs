@@ -16,7 +16,16 @@ const fs = require("node:fs");
     await page.goto("http://127.0.0.1:8765");
     await page.getByText("● Local demo").waitFor();
     await page.fill("#search", "nonexistent");
-    await page.getByText("No matching incidents.").waitFor();
+    await page
+      .locator("#list")
+      .getByText("No matching incidents.", { exact: true })
+      .waitFor();
+    await page
+      .locator("#detail")
+      .getByText(
+        "No matching incidents. Clear the search or select All incidents.",
+      )
+      .waitFor();
     await page.click("#home");
     await page.selectOption("#filter", "Critical");
     assert((await page.locator(".item").count()) > 0);
