@@ -9,3 +9,11 @@ The named SentinelFix_AI.md was absent at inspection. The supplied implementatio
 5. Publish reports, architecture, residual risks and a runnable release. Remote production deployment is out of scope. Real merges require operator approval.
 
 Main risks are untrusted inputs, shared host Docker access, fixture drift, incomplete scans and interrupted remote writes. Keep controls outside the model and review twice before tagging.
+
+## Release checkpoint
+
+Implemented and verified locally and on hosted CI: five synthetic cases, bounded ingestion, isolated validation, risk and approval gates, simulated PRs, reporting, telemetry, migrations, role checks and browser journeys. The clean archive test passed. See TEST_REPORT.md and SECURITY_REPORT.md.
+
+Partially verified: the GitHub and model integrations use contract tests. No live model call or application-originated remote merge was performed. The scope stays limited to known fixtures. No arbitrary repository repair, OAuth, webhooks, public deployment or multi-tenant support is claimed.
+
+Next work: verify protected test-repository behavior with a designated human reviewer, move jobs to stronger isolated workers, add individual identity and tamper-resistant audit storage, then run extended load and accessibility evaluations.
