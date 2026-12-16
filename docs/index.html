@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>SentinelFix AI | Incident explorer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #090d16;
+      color: #eff3ff;
+      font: 15px/1.6 system-ui;
+      margin: auto;
+      width: min(1160px, 92%);
+      padding-bottom: 60px;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 24px 0;
+      border-bottom: 1px solid #253043;
+    }
+    strong {
+      margin-right: auto;
+      font-size: 20px;
+    }
+    a {
+      color: #bcafff;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 54px);
+      letter-spacing: -0.05em;
+      margin: 32px 0 0;
+    }
+    p {
+      color: #adbcd2;
+      margin: 6px 0 22px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 22px;
+    }
+    section,
+    aside button {
+      background: #111927;
+      border: 1px solid #293449;
+      border-radius: 14px;
+    }
+    section {
+      padding: clamp(15px, 3vw, 32px);
+    }
+    button {
+      font: inherit;
+      color: #bbc7da;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      padding: 10px;
+    }
+    aside button {
+      display: block;
+      text-align: left;
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 17px;
+      color: white;
+      font-weight: 600;
+    }
+    small {
+      display: block;
+      color: #72e5cb;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      font: 12px/2 monospace;
+    }
+    button:hover,
+    button.active {
+      background: #242440;
+      color: #d7ccff;
+      border-color: #9e86ff;
+    }
+    nav {
+      gap: 4px;
+      border-bottom: 1px solid #293449;
+      margin: 16px 0;
+    }
+    nav button.active {
+      box-shadow: inset 0 -2px #ac95ff;
+    }
+    h2 {
+      margin: 4px 0;
+    }
+    pre {
+      background: #080e18;
+      padding: 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      border-radius: 9px;
+      color: #cedcf2;
+      font: 14px/1.65 monospace;
+    }
+    .pass {
+      color: #69e9bc;
+    }
+    .fail {
+      color: #ff929f;
+    }
+    footer {
+      margin-top: 24px;
+    }
+    summary {
+      cursor: pointer;
+      padding: 12px 0;
+      border-bottom: 1px solid #293449;
+    }
+    article {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      main {
+        display: block;
+      }
+      aside {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      aside button {
+        padding: 9px;
+        font-size: 14px;
+      }
+      header {
+        gap: 10px;
+      }
+      strong {
+        width: 100%;
+      }
+    }
+  </style>
+  <header>
+    <strong
+      ><svg
+        width="25"
+        height="26"
+        style="vertical-align: middle"
+        viewBox="0 0 24 24"
+      >
+        <path fill="#ae95ff" d="M12 1 22 5v6q0 8-10 13Q2 19 2 11V5Z" />
+        <path
+          stroke="#14152a"
+          stroke-width="2.5"
+          fill="none"
+          d="m7 11 4 4 6-7"
+        />
+      </svg>
+      SentinelFix AI</strong
+    >
+    <a href="https://github.com/yesh069/sentinelfix-ai">GitHub ↗</a>
+    <a
+      href="https://github.com/yesh069/sentinelfix-ai/releases/download/v2.0.0/SentinelFix-demo.webm"
+      >Demo video</a
+    >
+    <a href="https://github.com/yesh069/sentinelfix-ai/releases/tag/v2.0.0"
+      >Run full app ↗</a
+    >
+  </header>
+  <h1>Incident explorer</h1>
+  <p>
+    Explore four recorded investigations from error log to human review. Run the
+    full app to analyze new incidents.
+  </p>
+  <main>
+    <aside></aside>
+    <section>
+      <small id="status">Loading evidence…</small>
+      <h2></h2>
+      <code id="log"></code>
+      <nav></nav>
+      <article aria-live="polite"></article>
+      <footer></footer>
+    </section>
+  </main>
+  <script>
+    const $ = (q) => document.querySelector(q),
+      files = [
+        "judges-review",
+        "live-review",
+        "sample-report",
+        "hosted-function",
+      ];
+    function add(parent, tag, value, cls = "") {
+      const el = document.createElement(tag);
+      el.textContent = value;
+      el.className = cls;
+      parent.append(el);
+      return el;
+    }
+    const area = $("article"),
+      line = (t, v, c) => add(area, t, v, c);
+    function show(d, i, n = 0) {
+      document
+        .querySelectorAll("aside button")
+        .forEach((b, j) => b.classList.toggle("active", i === j));
+      $("#status").textContent =
+        [
+          "GitHub · PR #2",
+          "GitHub · review-lab",
+          "Local simulation",
+          "Hosted validation",
+        ][i] +
+        " / " +
+        d.state.replaceAll("_", " ");
+      $("h2").textContent = d.title;
+      $("#log").textContent = d.log;
+      for (const q of ["nav", "article", "footer"]) $(q).replaceChildren();
+      const tabs = ["Investigation", "Patch", "Validation", "Review"];
+      tabs.forEach(
+        (t, j) =>
+          (add($("nav"), "button", t, n === j ? "active" : "").onclick = () =>
+            show(d, i, j)),
+      );
+      if (n === 0) {
+        line("h3", "Root cause");
+        line("p", d.analysis.reason);
+        line("small", d.analysis.path + " · line " + d.analysis.line);
+        line("pre", d.analysis.before);
+        line("h3", "Model activity");
+        for (const m of d.inference)
+          line("div", [m.stage, m.model, m.status].join("  ·  "));
+      } else if (n === 1) {
+        line("p", d.patch.reason);
+        const pre = line("pre", "");
+        for (const s of d.patch.diff.split("\n"))
+          add(
+            pre,
+            "span",
+            s + "\n",
+            s.startsWith("+") ? "pass" : s.startsWith("-") ? "fail" : "",
+          );
+      } else if (n === 2) {
+        line(
+          "p",
+          "Expand a check to compare its recorded output before and after the patch.",
+        );
+        for (const [k, result] of Object.entries(d.runs.after)) {
+          const b = d.runs.before[k],
+            box = line("details", ""),
+            label = (x) => (x ? (x.ok ? "Passed" : "Failed") : "No result");
+          add(
+            box,
+            "summary",
+            k + "   ·   " + label(b) + " → " + label(result),
+            result.ok ? "pass" : "fail",
+          );
+          for (const [title, x] of [
+            ["Before", b],
+            ["After", result],
+          ])
+            if (x) {
+              add(box, "small", title);
+              add(box, "pre", x.command + "\n" + x.output);
+            }
+          box.open = k === "Tests";
+        }
+      } else {
+        line("h3", "Risk assessment");
+        line("p", d.risk);
+        line("h3", "Audit trail");
+        for (const a of d.audit)
+          line("div", a.time.slice(11, 19) + " UTC  ·  " + a.event);
+      }
+      if (n < 3)
+        add($("footer"), "button", tabs[n + 1] + " →", "active").onclick = () =>
+          show(d, i, n + 1);
+      for (const [label, url] of [
+        ["View pull request ↗", d.pr?.url],
+        ["CI run ↗", d.hosted_url],
+        ["Download report", files[i] + ".json"],
+      ])
+        if (url) {
+          const a = add($("footer"), "a", label);
+          a.href = url;
+          if (label === "Download report") a.download = "";
+        }
+    }
+    Promise.all(files.map(async (f) => (await fetch(f + ".json")).json()))
+      .then((rows) => {
+        rows.forEach((d, i) => {
+          const b = add($("aside"), "button", "");
+          add(
+            b,
+            "small",
+            [
+              "Open review",
+              "Merged example",
+              "Security case",
+              "Custom function",
+            ][i],
+          );
+          add(
+            b,
+            "div",
+            [
+              "Latest sample",
+              "Conversion rate",
+              "Product search",
+              "Unit price",
+            ][i],
+          );
+          b.onclick = () => show(d, i);
+        });
+        show(rows[0], 0);
+      })
+      .catch(
+        () =>
+          ($("#status").textContent =
+            "Evidence unavailable. Reload or open GitHub."),
+      );
+  </script>
+</html>

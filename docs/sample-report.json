@@ -1,0 +1,240 @@
+{
+  "id": 107,
+  "request_key": null,
+  "key": "catalog",
+  "function": null,
+  "title": "Unsafe product search query",
+  "severity": "Critical",
+  "cwe": "CWE-89",
+  "log": "DatabaseError GET /products/search catalog.py:2",
+  "origin": "Demo",
+  "state": "merged",
+  "target": "Local simulation",
+  "audit": [
+    {
+      "time": "2026-12-16T08:24:39.199505+00:00",
+      "event": "Incident detected",
+      "state": "detected"
+    },
+    {
+      "time": "2026-12-16T08:24:39.254762+00:00",
+      "event": "Investigate started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:24:40.268560+00:00",
+      "event": "Source correlated",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:24:41.088318+00:00",
+      "event": "Patch and tests prepared",
+      "state": "patch_proposed"
+    },
+    {
+      "time": "2026-12-16T08:24:41.143674+00:00",
+      "event": "Validate started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:24:42.651652+00:00",
+      "event": "Docker validation completed",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:24:43.526181+00:00",
+      "event": "Pr started",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:24:43.532794+00:00",
+      "event": "Pull request created",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:24:44.887872+00:00",
+      "event": "Human approval recorded",
+      "state": "approved"
+    },
+    {
+      "time": "2026-12-16T08:24:44.959922+00:00",
+      "event": "Merge started",
+      "state": "approved"
+    },
+    {
+      "time": "2026-12-16T08:24:44.972944+00:00",
+      "event": "Simulated merge",
+      "state": "merged"
+    }
+  ],
+  "created": "2026-12-16T08:24:39.199494+00:00",
+  "category": "Security",
+  "risk": "Moderate review risk. One service line changed. Two tests passed after a reproduced failure. Isolated module only. No offline CVE feed. search interpolates the product name into SQL. Bind the name separately.",
+  "analysis": {
+    "path": "fixtures/catalog.py",
+    "line": 2,
+    "source": "    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()",
+    "reason": "search interpolates the product name into SQL. Bind the name separately.",
+    "before": "def search(db, name):\n    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n",
+    "confidence": "High for fixture"
+  },
+  "inference": [
+    {
+      "stage": "investigation",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 216,
+      "completion_tokens": 101,
+      "result": {
+        "decision": "review",
+        "focus": "data integrity"
+      },
+      "ms": 1008
+    }
+  ],
+  "advice": "Review · data integrity · fixtures/catalog.py:2",
+  "patch": {
+    "path": "fixtures/catalog.py",
+    "line": 2,
+    "source": "    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()",
+    "reason": "search interpolates the product name into SQL. Bind the name separately.",
+    "before": "def search(db, name):\n    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n",
+    "after": "def search(db, name):\n    return db.execute(\"SELECT id FROM products WHERE name = ?\", (name,)).fetchall()\n",
+    "tests": "import sqlite3\nfrom fixtures.catalog import search\n\n\ndef lookup(name):\n    db = sqlite3.connect(\":memory:\")\n    db.execute(\"CREATE TABLE products(id INTEGER, name TEXT)\")\n    db.execute(\"INSERT INTO products VALUES (1, ?)\", (name,))\n    return search(db, name)\n\n\ndef test_normal():\n    assert lookup(\"Tea\") == [(1,)]\n\n\ndef test_regression():\n    assert lookup(\"Chef's tea\") == [(1,)]\n",
+    "testpath": "fixtures/test_catalog.py",
+    "diff": "--- fixtures/catalog.py\n+++ fixtures/catalog.py\n@@ -1,2 +1,2 @@\n def search(db, name):\n-    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n+    return db.execute(\"SELECT id FROM products WHERE name = ?\", (name,)).fetchall()\n--- /dev/null\n+++ fixtures/test_catalog.py\n@@ -0,0 +1,17 @@\n+import sqlite3\n+from fixtures.catalog import search\n+\n+\n+def lookup(name):\n+    db = sqlite3.connect(\":memory:\")\n+    db.execute(\"CREATE TABLE products(id INTEGER, name TEXT)\")\n+    db.execute(\"INSERT INTO products VALUES (1, ?)\", (name,))\n+    return search(db, name)\n+\n+\n+def test_normal():\n+    assert lookup(\"Tea\") == [(1,)]\n+\n+\n+def test_regression():\n+    assert lookup(\"Chef's tea\") == [(1,)]\n"
+  },
+  "branch": "sentinelfix/inc-107-df86a4a3",
+  "validator": "Docker",
+  "runs": {
+    "before": {
+      "Tests": {
+        "ok": false,
+        "status": 1,
+        "command": "python -m pytest -q --tb=short fixtures/test_catalog.py",
+        "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\nfixtures/test_catalog.py:17: in test_regression\n    assert lookup(\"Chef's tea\") == [(1,)]\n           ^^^^^^^^^^^^^^^^^^^^\nfixtures/test_catalog.py:9: in lookup\n    return search(db, name)\n           ^^^^^^^^^^^^^^^^\nfixtures/catalog.py:2: in search\n    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   sqlite3.OperationalError: near \"s\": syntax error\n=========================== short test summary info ============================\nFAILED fixtures/test_catalog.py::test_regression - sqlite3.OperationalError: ...\n1 failed, 1 passed in 0.01s\n"
+      },
+      "Bandit": {
+        "ok": false,
+        "status": 1,
+        "command": "bandit -q fixtures/catalog.py",
+        "output": "Run started:2026-12-16 08:24:41.767940+00:00\n\nTest results:\n>> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.\n   Severity: Medium   Confidence: Medium\n   CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)\n   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html\n   Location: ./fixtures/catalog.py:2:24\n1\tdef search(db, name):\n2\t    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n\n--------------------------------------------------\n\nCode scanned:\n\tTotal lines of code: 2\n\tTotal lines skipped (#nosec): 0\n\tTotal potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0\n\nRun metrics:\n\tTotal issues (by severity):\n\t\tUndefined: 0\n\t\tLow: 0\n\t\tMedium: 1\n\t\tHigh: 0\n\tTotal issues (by confidence):\n\t\tUndefined: 0\n\t\tLow: 0\n\t\tMedium: 1\n\t\tHigh: 0\nFiles skipped (0):\n"
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    },
+    "after": {
+      "Tests": {
+        "ok": true,
+        "status": 0,
+        "command": "python -m pytest -q --tb=short fixtures/test_catalog.py",
+        "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q fixtures/catalog.py",
+        "output": ""
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    }
+  },
+  "history": [
+    {
+      "before": {
+        "Tests": {
+          "ok": false,
+          "status": 1,
+          "command": "python -m pytest -q --tb=short fixtures/test_catalog.py",
+          "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\nfixtures/test_catalog.py:17: in test_regression\n    assert lookup(\"Chef's tea\") == [(1,)]\n           ^^^^^^^^^^^^^^^^^^^^\nfixtures/test_catalog.py:9: in lookup\n    return search(db, name)\n           ^^^^^^^^^^^^^^^^\nfixtures/catalog.py:2: in search\n    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   sqlite3.OperationalError: near \"s\": syntax error\n=========================== short test summary info ============================\nFAILED fixtures/test_catalog.py::test_regression - sqlite3.OperationalError: ...\n1 failed, 1 passed in 0.01s\n"
+        },
+        "Bandit": {
+          "ok": false,
+          "status": 1,
+          "command": "bandit -q fixtures/catalog.py",
+          "output": "Run started:2026-12-16 08:24:41.767940+00:00\n\nTest results:\n>> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection vector through string-based query construction.\n   Severity: Medium   Confidence: Medium\n   CWE: CWE-89 (https://cwe.mitre.org/data/definitions/89.html)\n   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b608_hardcoded_sql_expressions.html\n   Location: ./fixtures/catalog.py:2:24\n1\tdef search(db, name):\n2\t    return db.execute(f\"SELECT id FROM products WHERE name = '{name}'\").fetchall()\n\n--------------------------------------------------\n\nCode scanned:\n\tTotal lines of code: 2\n\tTotal lines skipped (#nosec): 0\n\tTotal potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0\n\nRun metrics:\n\tTotal issues (by severity):\n\t\tUndefined: 0\n\t\tLow: 0\n\t\tMedium: 1\n\t\tHigh: 0\n\tTotal issues (by confidence):\n\t\tUndefined: 0\n\t\tLow: 0\n\t\tMedium: 1\n\t\tHigh: 0\nFiles skipped (0):\n"
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      },
+      "after": {
+        "Tests": {
+          "ok": true,
+          "status": 0,
+          "command": "python -m pytest -q --tb=short fixtures/test_catalog.py",
+          "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q fixtures/catalog.py",
+          "output": ""
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      }
+    }
+  ],
+  "validated": "51a3a03071c131ca2c6d7ba332435ad9ad21ff29679366c0fc9bd92f20c0b835",
+  "comparison": {
+    "Tests": {
+      "baseline": false,
+      "patched": true
+    },
+    "Bandit": {
+      "baseline": false,
+      "patched": true
+    },
+    "Secrets": {
+      "baseline": true,
+      "patched": true
+    },
+    "Dependencies": {
+      "baseline": true,
+      "patched": true
+    }
+  },
+  "pr": {
+    "label": "Simulated PR #107"
+  },
+  "approval": {
+    "time": "2026-12-16T08:24:44.887817+00:00",
+    "actor": "Local operator",
+    "revision": "sentinelfix/inc-107-df86a4a3"
+  }
+}

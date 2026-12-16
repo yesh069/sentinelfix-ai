@@ -1,0 +1,288 @@
+{
+  "id": 107,
+  "request_key": null,
+  "key": "custom",
+  "function": {
+    "path": "totals.py",
+    "before": "def unit_price(total, count):\n    return total / count\n",
+    "shape": "ratio",
+    "name": "unit_price",
+    "args": [
+      "total",
+      "count"
+    ],
+    "expr": "total / count"
+  },
+  "title": "Boundary failure in unit_price",
+  "severity": "Medium",
+  "cwe": "",
+  "log": "ZeroDivisionError totals.py:2",
+  "origin": "Source and traceback",
+  "state": "awaiting_approval",
+  "target": "Local simulation",
+  "audit": [
+    {
+      "time": "2026-12-16T08:32:29.475724+00:00",
+      "event": "Incident detected",
+      "state": "detected"
+    },
+    {
+      "time": "2026-12-16T08:32:29.484289+00:00",
+      "event": "Automatic investigation started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:32:30.049048+00:00",
+      "event": "Trace and function verified",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:32:30.055063+00:00",
+      "event": "Patch started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:32:31.105940+00:00",
+      "event": "Repair selected and tests compiled",
+      "state": "patch_proposed"
+    },
+    {
+      "time": "2026-12-16T08:32:31.110608+00:00",
+      "event": "Validate started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:32:38.461382+00:00",
+      "event": "Hosted job started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:33:08.505958+00:00",
+      "event": "GitHub Actions validation completed",
+      "state": "awaiting_approval"
+    }
+  ],
+  "created": "2026-12-16T08:32:29.475711+00:00",
+  "category": "Functional",
+  "risk": "High review risk. One service line changed. Two tests passed after a reproduced failure. Owner review required for access, credentials or uncertain evidence. Isolated module only. No offline CVE feed. Guard zero denominator in unit_price. Return zero at the specified boundary and preserve the original calculation otherwise.",
+  "inference": [
+    {
+      "stage": "diagnosis",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 205,
+      "completion_tokens": 120,
+      "result": {
+        "boundary": "zero divisor",
+        "cause": "zero denominator"
+      },
+      "ms": 559
+    },
+    {
+      "stage": "repair",
+      "model": "openai/gpt-oss-120b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 194,
+      "completion_tokens": 76,
+      "result": {
+        "replacement": "return 0 if b == 0 else a / b"
+      },
+      "ms": 398
+    },
+    {
+      "stage": "regression",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 229,
+      "completion_tokens": 198,
+      "result": {
+        "boundary": "zero divisor",
+        "first": "9",
+        "second": "2"
+      },
+      "ms": 646
+    }
+  ],
+  "analysis": {
+    "path": "totals.py",
+    "before": "def unit_price(total, count):\n    return total / count\n",
+    "source": "    return total / count",
+    "line": 2,
+    "reason": "unit_price evaluates total / count with a zero denominator. The requested boundary result is zero.",
+    "confidence": "Groq diagnosis corroborated by AST and trace"
+  },
+  "plan": {
+    "style": 1,
+    "x": 9,
+    "y": 2
+  },
+  "patch": {
+    "path": "totals.py",
+    "before": "def unit_price(total, count):\n    return total / count\n",
+    "after": "def unit_price(total, count):\n    return 0 if count == 0 else total / count\n",
+    "tests": "from totals import unit_price\n\n\ndef test_normal():\n    assert unit_price(9, 2) == 4.5\n\n\ndef test_regression():\n    assert unit_price(9, 0) == 0\n",
+    "testpath": "test_sf_totals.py",
+    "diff": "--- totals.py\n+++ totals.py\n@@ -1,2 +1,2 @@\n def unit_price(total, count):\n-    return total / count\n+    return 0 if count == 0 else total / count\n--- /dev/null\n+++ test_sf_totals.py\n@@ -0,0 +1,9 @@\n+from totals import unit_price\n+\n+\n+def test_normal():\n+    assert unit_price(9, 2) == 4.5\n+\n+\n+def test_regression():\n+    assert unit_price(9, 0) == 0\n",
+    "line": 2,
+    "source": "    return total / count",
+    "reason": "Guard zero denominator in unit_price. Return zero at the specified boundary and preserve the original calculation otherwise."
+  },
+  "branch": "sentinelfix/inc-107-91301135",
+  "validator": "GitHub Actions",
+  "hosted_url": "https://github.com/yesh069/sentinelfix-ai/actions/runs/49754295346",
+  "runs": {
+    "before": {
+      "Tests": {
+        "ok": false,
+        "status": 1,
+        "command": "python -m pytest -q --tb=short test_sf_totals.py",
+        "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_totals.py:9: in test_regression\n    assert unit_price(9, 0) == 0\n           ^^^^^^^^^^^^^^^^\ntotals.py:2: in unit_price\n    return total / count\n           ^^^^^^^^^^^^^\nE   ZeroDivisionError: division by zero\n=========================== short test summary info ============================\nFAILED test_sf_totals.py::test_regression - ZeroDivisionError: division by zero\n1 failed, 1 passed in 0.02s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q totals.py",
+        "output": ""
+      },
+      "Credential scan": {
+        "ok": true,
+        "command": "detect-secrets scan --no-verify --all-files",
+        "status": 0,
+        "output": "Files flagged: 0"
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    },
+    "after": {
+      "Tests": {
+        "ok": true,
+        "status": 0,
+        "command": "python -m pytest -q --tb=short test_sf_totals.py",
+        "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q totals.py",
+        "output": ""
+      },
+      "Credential scan": {
+        "ok": true,
+        "command": "detect-secrets scan --no-verify --all-files",
+        "status": 0,
+        "output": "Files flagged: 0"
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    }
+  },
+  "history": [
+    {
+      "before": {
+        "Tests": {
+          "ok": false,
+          "status": 1,
+          "command": "python -m pytest -q --tb=short test_sf_totals.py",
+          "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_totals.py:9: in test_regression\n    assert unit_price(9, 0) == 0\n           ^^^^^^^^^^^^^^^^\ntotals.py:2: in unit_price\n    return total / count\n           ^^^^^^^^^^^^^\nE   ZeroDivisionError: division by zero\n=========================== short test summary info ============================\nFAILED test_sf_totals.py::test_regression - ZeroDivisionError: division by zero\n1 failed, 1 passed in 0.02s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q totals.py",
+          "output": ""
+        },
+        "Credential scan": {
+          "ok": true,
+          "command": "detect-secrets scan --no-verify --all-files",
+          "status": 0,
+          "output": "Files flagged: 0"
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      },
+      "after": {
+        "Tests": {
+          "ok": true,
+          "status": 0,
+          "command": "python -m pytest -q --tb=short test_sf_totals.py",
+          "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q totals.py",
+          "output": ""
+        },
+        "Credential scan": {
+          "ok": true,
+          "command": "detect-secrets scan --no-verify --all-files",
+          "status": 0,
+          "output": "Files flagged: 0"
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      }
+    }
+  ],
+  "validated": "30f37304f55365f32fd6e95c2a3a2ff7711958f16d23bc89b4251d2932951bd0",
+  "comparison": {
+    "Tests": {
+      "baseline": false,
+      "patched": true
+    },
+    "Bandit": {
+      "baseline": true,
+      "patched": true
+    },
+    "Credential scan": {
+      "baseline": true,
+      "patched": true
+    },
+    "Secrets": {
+      "baseline": true,
+      "patched": true
+    },
+    "Dependencies": {
+      "baseline": true,
+      "patched": true
+    }
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "id": 101,
+  "request_key": null,
+  "key": "conversion",
+  "function": {
+    "path": "examples/conversion.py",
+    "before": "def conversion_rate(orders, visits):\n    return orders / visits\n",
+    "shape": "ratio",
+    "name": "conversion_rate",
+    "args": [
+      "orders",
+      "visits"
+    ],
+    "expr": "orders / visits"
+  },
+  "title": "Boundary failure in conversion_rate",
+  "severity": "Medium",
+  "cwe": "",
+  "log": "ZeroDivisionError examples/conversion.py:2",
+  "origin": "Demo",
+  "state": "merged",
+  "target": "yesh069/sentinelfix-ai@review-lab",
+  "audit": [
+    {
+      "time": "2026-12-16T08:20:50.104150+00:00",
+      "event": "Incident detected",
+      "state": "detected"
+    },
+    {
+      "time": "2026-12-16T08:20:50.113679+00:00",
+      "event": "Investigate started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:20:50.624711+00:00",
+      "event": "Trace and function verified",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:20:50.636814+00:00",
+      "event": "Patch started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:20:51.828918+00:00",
+      "event": "Repair selected and tests compiled",
+      "state": "patch_proposed"
+    },
+    {
+      "time": "2026-12-16T08:20:51.841774+00:00",
+      "event": "Validate started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:20:59.229030+00:00",
+      "event": "Hosted job started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:21:34.171104+00:00",
+      "event": "Docker validation completed",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:21:34.186837+00:00",
+      "event": "Pr started",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:21:38.965898+00:00",
+      "event": "Pull request created",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:23:50.497680+00:00",
+      "event": "Human approval recorded",
+      "state": "approved"
+    },
+    {
+      "time": "2026-12-16T08:23:50.512262+00:00",
+      "event": "Merge started",
+      "state": "approved"
+    },
+    {
+      "time": "2026-12-16T08:23:55.147446+00:00",
+      "event": "GitHub merge",
+      "state": "merged"
+    }
+  ],
+  "created": "2026-12-16T08:20:50.104130+00:00",
+  "category": "Functional",
+  "risk": "Low review risk. One service line changed. Two tests passed after a reproduced failure. Isolated module only. No offline CVE feed. Guard zero denominator in conversion_rate. Return zero at the specified boundary and preserve the original calculation otherwise.",
+  "inference": [
+    {
+      "stage": "diagnosis",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 205,
+      "completion_tokens": 59,
+      "result": {
+        "boundary": "zero divisor",
+        "cause": "zero denominator"
+      },
+      "ms": 507
+    },
+    {
+      "stage": "repair",
+      "model": "openai/gpt-oss-120b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 194,
+      "completion_tokens": 73,
+      "result": {
+        "replacement": "return 0 if b == 0 else a / b"
+      },
+      "ms": 593
+    },
+    {
+      "stage": "regression",
+      "model": "openai/gpt-oss-20b",
+      "status": "unavailable",
+      "attempts": 1,
+      "http": 400,
+      "ms": 593
+    }
+  ],
+  "analysis": {
+    "path": "examples/conversion.py",
+    "before": "def conversion_rate(orders, visits):\n    return orders / visits\n",
+    "source": "    return orders / visits",
+    "line": 2,
+    "reason": "conversion_rate evaluates orders / visits with a zero denominator. The requested boundary result is zero.",
+    "confidence": "Groq diagnosis corroborated by AST and trace"
+  },
+  "plan": {
+    "style": 1,
+    "x": 8,
+    "y": 2
+  },
+  "patch": {
+    "path": "examples/conversion.py",
+    "before": "def conversion_rate(orders, visits):\n    return orders / visits\n",
+    "after": "def conversion_rate(orders, visits):\n    return 0 if visits == 0 else orders / visits\n",
+    "tests": "from examples.conversion import conversion_rate\n\n\ndef test_normal():\n    assert conversion_rate(8, 2) == 4.0\n\n\ndef test_regression():\n    assert conversion_rate(8, 0) == 0\n",
+    "testpath": "test_sf_examples_conversion.py",
+    "diff": "--- examples/conversion.py\n+++ examples/conversion.py\n@@ -1,2 +1,2 @@\n def conversion_rate(orders, visits):\n-    return orders / visits\n+    return 0 if visits == 0 else orders / visits\n--- /dev/null\n+++ test_sf_examples_conversion.py\n@@ -0,0 +1,9 @@\n+from examples.conversion import conversion_rate\n+\n+\n+def test_normal():\n+    assert conversion_rate(8, 2) == 4.0\n+\n+\n+def test_regression():\n+    assert conversion_rate(8, 0) == 0\n",
+    "line": 2,
+    "source": "    return orders / visits",
+    "reason": "Guard zero denominator in conversion_rate. Return zero at the specified boundary and preserve the original calculation otherwise."
+  },
+  "branch": "sentinelfix/inc-101-117f5046",
+  "validator": "GitHub Actions",
+  "hosted_url": "https://github.com/yesh069/sentinelfix-ai/actions/runs/49752338219",
+  "runs": {
+    "before": {
+      "Tests": {
+        "ok": false,
+        "status": 1,
+        "command": "python -m pytest -q --tb=short test_sf_examples_conversion.py",
+        "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_examples_conversion.py:9: in test_regression\n    assert conversion_rate(8, 0) == 0\n           ^^^^^^^^^^^^^^^^^^^^^\nexamples/conversion.py:2: in conversion_rate\n    return orders / visits\n           ^^^^^^^^^^^^^^^\nE   ZeroDivisionError: division by zero\n=========================== short test summary info ============================\nFAILED test_sf_examples_conversion.py::test_regression - ZeroDivisionError: d...\n1 failed, 1 passed in 0.02s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q examples/conversion.py",
+        "output": ""
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    },
+    "after": {
+      "Tests": {
+        "ok": true,
+        "status": 0,
+        "command": "python -m pytest -q --tb=short test_sf_examples_conversion.py",
+        "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q examples/conversion.py",
+        "output": ""
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    }
+  },
+  "history": [
+    {
+      "before": {
+        "Tests": {
+          "ok": false,
+          "status": 1,
+          "command": "python -m pytest -q --tb=short test_sf_examples_conversion.py",
+          "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_examples_conversion.py:9: in test_regression\n    assert conversion_rate(8, 0) == 0\n           ^^^^^^^^^^^^^^^^^^^^^\nexamples/conversion.py:2: in conversion_rate\n    return orders / visits\n           ^^^^^^^^^^^^^^^\nE   ZeroDivisionError: division by zero\n=========================== short test summary info ============================\nFAILED test_sf_examples_conversion.py::test_regression - ZeroDivisionError: d...\n1 failed, 1 passed in 0.02s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q examples/conversion.py",
+          "output": ""
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      },
+      "after": {
+        "Tests": {
+          "ok": true,
+          "status": 0,
+          "command": "python -m pytest -q --tb=short test_sf_examples_conversion.py",
+          "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q examples/conversion.py",
+          "output": ""
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      }
+    }
+  ],
+  "validated": "f6734a6d0c5ebcf166e60d019233bc755038d326e2e7560697e2e3e84ceaee26",
+  "pr": {
+    "label": "GitHub #1",
+    "url": "https://github.com/yesh069/sentinelfix-ai/pull/1",
+    "number": 1,
+    "sha": "f1e31502cd67091188918fad8e2104590f8d12b2",
+    "base": "ef9ed7af17054c687095baa38d6c856e1fa6dfe4",
+    "base_ref": "review-lab"
+  },
+  "approval": {
+    "time": "2026-12-16T08:23:50.497649+00:00",
+    "actor": "Admin",
+    "revision": "f1e31502cd67091188918fad8e2104590f8d12b2"
+  }
+}
