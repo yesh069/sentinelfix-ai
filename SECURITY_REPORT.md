@@ -1,5 +1,13 @@
 # Defensive assessment · 16 December 2026
 
+## Release 2 update
+
+Local Bandit review found 17 low, no medium and no high results across 14 modules, principally process-launch review items. Local Trivy OS and Python package inventories returned zero findings for the evaluated console and validator builds. The updated [hosted pipeline](https://github.com/yesh069/sentinelfix-ai/actions/runs/49754241445) gates both images. An older candidate Gitleaks image evaluated separately showed high and critical dependencies. It is excluded from the application. CI now verifies the checksum of the pinned Gitleaks release and scans Git history with it.
+
+Both baseline and patched revisions now run detect-secrets without online verification in addition to the AST check. Scanner errors block progress. This does not establish that every credential can be detected. GitHub Actions inputs and artifacts may be visible in a public repository. Submit only non-sensitive examples. Groq receives fixed data and anonymized functional expressions. Model responses carry no shell or merge permissions.
+
+## Historical v1 assessment
+
 | Scope | Result |
 |---|---|
 | Bandit, nine application modules | 0 high, 0 medium, 14 low. Four B404 imports, eight B603 process calls and two B607 executable lookups. |

@@ -1,5 +1,11 @@
 # STRIDE review
 
+## Additional release 2 boundaries
+
+The configured Actions repository and main branch are trusted code execution infrastructure. Repository owners and workflow maintainers can affect results. A random ticket, expected workflow head and patch digest address accidental cross-run substitution. They cannot attest a compromised worker. Only dispatch non-sensitive functional examples. Artifact storage receives no GitHub Authorization header. The console never passes user-supplied shell commands to the runner.
+
+Signed event intake checks freshness and delivery ID. Optional audit seals detect edits to individual events, but do not prevent rollback, deletion or corruption of unrelated metadata. Keep keys outside the database. Treat operator files as sensitive and revoke entries when no longer needed.
+
 Scope covers the operator workstation, SQLite evidence, GitHub authority, sandbox, provider and browser. Actors include the authorized reviewer, a read-only viewer, an untrusted uploader, a compromised upstream dependency and a local process with host access.
 
 ```mermaid

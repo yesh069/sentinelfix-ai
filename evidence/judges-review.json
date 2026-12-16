@@ -1,0 +1,277 @@
+{
+  "id": 101,
+  "request_key": null,
+  "key": "recent",
+  "function": {
+    "path": "examples/recent.py",
+    "before": "def most_recent(samples):\n    return samples[-1]\n",
+    "shape": "last",
+    "name": "most_recent",
+    "args": [
+      "samples"
+    ],
+    "expr": "samples[-1]"
+  },
+  "title": "Boundary failure in most_recent",
+  "severity": "Medium",
+  "cwe": "",
+  "log": "IndexError examples/recent.py:2",
+  "origin": "Demo",
+  "state": "awaiting_approval",
+  "target": "yesh069/sentinelfix-ai@review-lab",
+  "audit": [
+    {
+      "time": "2026-12-16T08:24:22.218369+00:00",
+      "event": "Incident detected",
+      "state": "detected"
+    },
+    {
+      "time": "2026-12-16T08:24:22.229123+00:00",
+      "event": "Investigate started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:24:22.853600+00:00",
+      "event": "Trace and function verified",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:24:22.867266+00:00",
+      "event": "Patch started",
+      "state": "investigating"
+    },
+    {
+      "time": "2026-12-16T08:24:24.112788+00:00",
+      "event": "Repair selected and tests compiled",
+      "state": "patch_proposed"
+    },
+    {
+      "time": "2026-12-16T08:24:24.127394+00:00",
+      "event": "Validate started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:24:31.573664+00:00",
+      "event": "Hosted job started",
+      "state": "validating"
+    },
+    {
+      "time": "2026-12-16T08:25:01.091269+00:00",
+      "event": "GitHub Actions validation completed",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:25:01.120839+00:00",
+      "event": "Pr started",
+      "state": "awaiting_approval"
+    },
+    {
+      "time": "2026-12-16T08:25:06.095366+00:00",
+      "event": "Pull request created",
+      "state": "awaiting_approval"
+    }
+  ],
+  "created": "2026-12-16T08:24:22.218348+00:00",
+  "category": "Functional",
+  "risk": "Low review risk. One service line changed. Two tests passed after a reproduced failure. Isolated module only. No offline CVE feed. Guard empty sequence at last element in most_recent. Return zero at the specified boundary and preserve the original calculation otherwise.",
+  "inference": [
+    {
+      "stage": "diagnosis",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 204,
+      "completion_tokens": 82,
+      "result": {
+        "boundary": "empty list",
+        "cause": "empty sequence at last element"
+      },
+      "ms": 620
+    },
+    {
+      "stage": "repair",
+      "model": "openai/gpt-oss-120b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 194,
+      "completion_tokens": 88,
+      "result": {
+        "replacement": "return 0 if not a else a[-1]"
+      },
+      "ms": 660
+    },
+    {
+      "stage": "regression",
+      "model": "openai/gpt-oss-20b",
+      "status": "verified format",
+      "attempts": 1,
+      "http": 200,
+      "prompt_tokens": 232,
+      "completion_tokens": 176,
+      "result": {
+        "first": "3",
+        "second": "2",
+        "boundary": "empty list"
+      },
+      "ms": 580
+    }
+  ],
+  "analysis": {
+    "path": "examples/recent.py",
+    "before": "def most_recent(samples):\n    return samples[-1]\n",
+    "source": "    return samples[-1]",
+    "line": 2,
+    "reason": "most_recent evaluates samples[-1] with a empty sequence at last element. The requested boundary result is zero.",
+    "confidence": "Groq diagnosis corroborated by AST and trace"
+  },
+  "plan": {
+    "style": 1,
+    "x": 3,
+    "y": 2
+  },
+  "patch": {
+    "path": "examples/recent.py",
+    "before": "def most_recent(samples):\n    return samples[-1]\n",
+    "after": "def most_recent(samples):\n    return 0 if not samples else samples[-1]\n",
+    "tests": "from examples.recent import most_recent\n\n\ndef test_normal():\n    assert most_recent([3, 2]) == 2\n\n\ndef test_regression():\n    assert most_recent([]) == 0\n",
+    "testpath": "test_sf_examples_recent.py",
+    "diff": "--- examples/recent.py\n+++ examples/recent.py\n@@ -1,2 +1,2 @@\n def most_recent(samples):\n-    return samples[-1]\n+    return 0 if not samples else samples[-1]\n--- /dev/null\n+++ test_sf_examples_recent.py\n@@ -0,0 +1,9 @@\n+from examples.recent import most_recent\n+\n+\n+def test_normal():\n+    assert most_recent([3, 2]) == 2\n+\n+\n+def test_regression():\n+    assert most_recent([]) == 0\n",
+    "line": 2,
+    "source": "    return samples[-1]",
+    "reason": "Guard empty sequence at last element in most_recent. Return zero at the specified boundary and preserve the original calculation otherwise."
+  },
+  "branch": "sentinelfix/inc-101-82f8d6f2",
+  "validator": "GitHub Actions",
+  "hosted_url": "https://github.com/yesh069/sentinelfix-ai/actions/runs/49752928613",
+  "runs": {
+    "before": {
+      "Tests": {
+        "ok": false,
+        "status": 1,
+        "command": "python -m pytest -q --tb=short test_sf_examples_recent.py",
+        "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_examples_recent.py:9: in test_regression\n    assert most_recent([]) == 0\n           ^^^^^^^^^^^^^^^\nexamples/recent.py:2: in most_recent\n    return samples[-1]\n           ^^^^^^^^^^^\nE   IndexError: list index out of range\n=========================== short test summary info ============================\nFAILED test_sf_examples_recent.py::test_regression - IndexError: list index o...\n1 failed, 1 passed in 0.02s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q examples/recent.py",
+        "output": ""
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    },
+    "after": {
+      "Tests": {
+        "ok": true,
+        "status": 0,
+        "command": "python -m pytest -q --tb=short test_sf_examples_recent.py",
+        "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+      },
+      "Bandit": {
+        "ok": true,
+        "status": 0,
+        "command": "bandit -q examples/recent.py",
+        "output": ""
+      },
+      "Secrets": {
+        "ok": true,
+        "command": "AST literal prefix check",
+        "output": "Flagged lines: []"
+      },
+      "Dependencies": {
+        "ok": true,
+        "command": "AST standard library allowlist",
+        "output": "External imports: []. CVE feed unavailable offline."
+      }
+    }
+  },
+  "history": [
+    {
+      "before": {
+        "Tests": {
+          "ok": false,
+          "status": 1,
+          "command": "python -m pytest -q --tb=short test_sf_examples_recent.py",
+          "output": ".F                                                                       [100%]\n=================================== FAILURES ===================================\n_______________________________ test_regression ________________________________\ntest_sf_examples_recent.py:9: in test_regression\n    assert most_recent([]) == 0\n           ^^^^^^^^^^^^^^^\nexamples/recent.py:2: in most_recent\n    return samples[-1]\n           ^^^^^^^^^^^\nE   IndexError: list index out of range\n=========================== short test summary info ============================\nFAILED test_sf_examples_recent.py::test_regression - IndexError: list index o...\n1 failed, 1 passed in 0.02s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q examples/recent.py",
+          "output": ""
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      },
+      "after": {
+        "Tests": {
+          "ok": true,
+          "status": 0,
+          "command": "python -m pytest -q --tb=short test_sf_examples_recent.py",
+          "output": "..                                                                       [100%]\n2 passed in 0.01s\n"
+        },
+        "Bandit": {
+          "ok": true,
+          "status": 0,
+          "command": "bandit -q examples/recent.py",
+          "output": ""
+        },
+        "Secrets": {
+          "ok": true,
+          "command": "AST literal prefix check",
+          "output": "Flagged lines: []"
+        },
+        "Dependencies": {
+          "ok": true,
+          "command": "AST standard library allowlist",
+          "output": "External imports: []. CVE feed unavailable offline."
+        }
+      }
+    }
+  ],
+  "validated": "e5e7e0bc488edfe35db541d695e42106405dff1a9318cb396485059a568978aa",
+  "comparison": {
+    "Tests": {
+      "baseline": false,
+      "patched": true
+    },
+    "Bandit": {
+      "baseline": true,
+      "patched": true
+    },
+    "Secrets": {
+      "baseline": true,
+      "patched": true
+    },
+    "Dependencies": {
+      "baseline": true,
+      "patched": true
+    }
+  },
+  "pr": {
+    "label": "GitHub #2",
+    "url": "https://github.com/yesh069/sentinelfix-ai/pull/2",
+    "number": 2,
+    "sha": "e325254ec227074a7864ed3c117fbba8708a701c",
+    "base": "9047f1c280e1ac25af1cdcd0daa66c1fdfb118b3",
+    "base_ref": "review-lab"
+  }
+}

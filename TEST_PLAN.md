@@ -1,5 +1,7 @@
 # Verification strategy
 
+For v2 run node tests/studio.cjs after npm test. Validate the signed delivery contract, role expiry, interrupted jobs, model format failures, alternative guards and artifact rejection paths. Use a disposable authorized base branch for any real PR with a designated human reviewer.
+
 Run the commands in README on a disposable database with Docker online. Never run the browser suite against connected mode. A fresh demo contains all five cases.
 
 | Layer | Required observation |

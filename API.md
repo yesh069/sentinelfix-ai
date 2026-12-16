@@ -1,5 +1,20 @@
 # API
 
+## New endpoints
+
+| Request | Purpose |
+|---|---|
+|GET /api/workspace|List permitted paths and base revision for the configured target|
+|GET /api/workspace?path=examples/recent.py|Return a supported standalone example only|
+|GET /api/incidents/{id}/status|Check optional audit seals and read current PR state|
+|POST /api/incidents/{id}/autofix|Investigate, propose and validate, stopping before PR creation|
+|POST /api/incidents/{id}/reject|Discard a pre-PR proposal and clear validation evidence|
+|POST /api/intake|Create or deduplicate a signed event without operator credentials|
+
+For custom functions post JSON with fields path, source, log and zero_on_boundary set to true. Source must follow the two-line format in DEMO_GUIDE.md. The server discards raw log text and preserves the canonical module. On hosted validation the module goes to the configured validator. The original synthetic case keys are catalog, billing, cart, orders, config, conversion and recent.
+
+Signed intake is the only exception to console authentication. Enable WEBHOOK_SECRET. Send a JSON object with log only. X-Timestamp is the current 10-digit Unix second within five minutes, X-Delivery is a unique ID of 8–64 alphanumeric characters, underscores or hyphens. X-Signature is the lowercase hex HMAC-SHA256 with WEBHOOK_SECRET over the exact bytes timestamp + "." + delivery + "." + raw_body. Replayed delivery IDs return the previous incident for the same normalized key. Intake never automatically publishes or merges.
+
 Use the loopback origin and X-Console header set to 1 for all /api requests. When configured, send Authorization with Bearer and the operator key. Viewer credentials permit GET only. POST requests require Content-Length, up to 65536 bytes, with a shared 120 per minute limit.
 
 | Method | Path | Purpose |

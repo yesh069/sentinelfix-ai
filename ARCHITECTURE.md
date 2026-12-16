@@ -1,11 +1,19 @@
 # Architecture
 
+## Release 2 changes
+
+functional.py checks the entire AST against supported function shapes and verifies the traceback line. groq_client.py uses constrained JSON for diagnosis, candidate replacement and regression inputs. The compiler restores identifiers locally and calculates expected results. The model cannot introduce executable syntax. One alternate guard may be tried after an isolated regression failure with clean scanners, using the same tests.
+
+hosted.py can dispatch the same validator through GitHub Actions. The workflow reconstructs the proposed module from bounded inputs. Digest, workflow head and job ticket must match. The server retrieves one JSON artifact without forwarding the GitHub token to storage. The API itself needs no Docker daemon in this mode.
+
+integrations.py handles signed intake, repository inventory and remote review status. Interrupted remote operations enter reconcile for manual inspection. HMAC event seals are optional. Individual reviewer keys can expire and be revoked. See DEPLOYMENT.md.
+
 ```mermaid
 flowchart LR
   UI[Browser] -->|same origin| API[FastAPI state machine]
   API <--> DB[(SQLite)]
   API --> Cases[Cases and AST]
-  Cases --> Model[Optional JSON review]
+  Cases --> Model[Groq or optional JSON review]
   Cases --> Patch[Template and regression]
   Patch --> Before[Offline baseline]
   Patch --> After[Offline repair]
@@ -22,7 +30,7 @@ flowchart LR
 - provider.py accepts a constrained JSON decision with a matching source location. A failure retains deterministic evidence. policy.py raises review risk for uncertain matches, authorization, credentials or escalation. The score is a qualitative rule, not a probability.
 - sandbox.py invokes a fixed Docker command twice. runner.py reports pytest, Bandit and AST checks. The same generated test file is applied to each revision. Validation and publication are separate operations.
 - repository.py compares the remote blob to the tested baseline, creates a tree, commit, ref and PR, then verifies base, head, branch protection and successful check runs before a SHA-bound merge.
-- operations.py owns admission, metrics, readiness and migration. A single process serializes transition reservations. Each row contains one JSON aggregate including timestamps, evidence, runs and approval, so each save commits the state and audit together. Worker completion is asynchronous. Interrupted jobs are marked failed on restart. Reconcile any remote writes before retrying.
+- operations.py owns admission, metrics, readiness and migration. A single process serializes transition reservations. Each row contains one JSON aggregate including timestamps, evidence, runs and approval, so each save commits the state and audit together. Worker completion is asynchronous. Interrupted validation can be retried after restart. Reconcile any remote writes before retrying.
 
 ```mermaid
 stateDiagram-v2

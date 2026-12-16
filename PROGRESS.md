@@ -1,5 +1,11 @@
 # Release plan
 
+## Release 2 status
+
+[Current checklist](CHECKLIST.md) · [Evidence](CODEX_EVIDENCE.md) · [Hosted verification](https://github.com/yesh069/sentinelfix-ai/actions/runs/49754241445)
+
+Groq, remote validation, PR creation and a human-approved merge have now been exercised with synthetic data. PR #2 is intentionally open. The remainder of this document records the original v1 plan.
+
 The named SentinelFix_AI.md was absent at inspection. The supplied implementation brief and later QA requirements define this release. Preserve the existing single-host console and restrict repair scope to the bundled examples.
 
 1. Baseline complete. Eleven local tests and first GitHub Actions run passed. First Chrome walkthrough uncovered a modal race, fixed before publication.

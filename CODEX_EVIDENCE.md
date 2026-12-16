@@ -1,10 +1,26 @@
 # Codex evidence pack
 
+## Release 2 · Live execution evidence
+
+| Incident | Model and validation evidence | Outcome |
+|---|---|---|
+| Conversion rate | [App report](evidence/live-review.json) · [Hosted run](https://github.com/yesh069/sentinelfix-ai/actions/runs/49752338219) | [PR #1](https://github.com/yesh069/sentinelfix-ai/pull/1) merged into protected review-lab with human authorization |
+| Latest reading | [App report](evidence/judges-review.json) · [Hosted run](https://github.com/yesh069/sentinelfix-ai/actions/runs/49752928613) | [PR #2](https://github.com/yesh069/sentinelfix-ai/pull/2) open for judges |
+| New unit-price module | [App report](evidence/hosted-function.json) · [Hosted run](https://github.com/yesh069/sentinelfix-ai/actions/runs/49754295346) | Passed validation, no remote mutation requested |
+
+Codex implemented, ran and verified the integration from the authorized workspace. Runtime Groq calls used openai/gpt-oss-20b for diagnosis and test selection and openai/gpt-oss-120b for the repair choice. Each requested low reasoning effort and a 1,000-token completion cap. [Groq structured output documentation](https://console.groq.com/docs/structured-outputs) describes the supported schema mode. Model outputs are bounded choices. The app computes assertions and compiles guards deterministically.
+
+The first live PR used deterministic test inputs after a Groq HTTP 400. It retained the failure record. The second live PR recorded 976 tokens across three successful stages. The hosted unit-price exercise used 1,022 tokens with measured stage latencies of 559, 398 and 646 ms. No hidden reasoning or secret values are included. The two PRs predate the additional detect-secrets check, which the later hosted exercise includes.
+
+[Expanded CI](https://github.com/yesh069/sentinelfix-ai/actions/runs/49754241445) · [Split review capture](evidence/split.png) · [Checklist](CHECKLIST.md)
+
+## Original release record
+
 [Commit history](https://github.com/yesh069/sentinelfix-ai/commits/main/) · [First CI](https://github.com/yesh069/sentinelfix-ai/actions/runs/49748350037) · [Expanded CI](https://github.com/yesh069/sentinelfix-ai/actions/runs/49749809639) · [Contributor instructions](AGENTS.md)
 
 ## Model and effort record
 
-The implementation session used OpenAI Codex based on GPT-6. The client did not expose a verified per-stage reasoning-effort setting, token count, cost, or model switches. No additional agents were used. Effort below describes observable work, not hidden model reasoning or invented configuration. The runtime demo used no paid model calls. The optional provider contract was tested with controlled responses.
+The implementation session used OpenAI Codex based on GPT-6. The client did not expose a verified per-stage reasoning-effort setting, token count, cost, or model switches. No additional agents were used. Effort below describes observable work, not hidden model reasoning or invented configuration. The initial v1 runtime demo used no paid model calls. The optional provider contract was tested with controlled responses.
 
 | Stage | Codex work and scope decision | Evidence |
 |---|---|---|
