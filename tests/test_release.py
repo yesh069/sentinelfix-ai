@@ -19,12 +19,22 @@ f = app.functional
 
 
 @pytest.mark.parametrize("key", ["conversion", "recent", "cart"])
-def test_auto(key):
+def test_auto(key, monkeypatch):
+    stages = []
+    save = app.save
+
+    def record_stage(row, event):
+        stages.append((row["state"], row.get("busy")))
+        return save(row, event)
+
     i = client.post(url, json={"case": key}).json()["id"]
+    monkeypatch.setattr(app, "save", record_stage)
     path = f"{url}/{i}"
     assert client.post(path + "/autofix").is_success
     d = client.get(path).json()
     assert d["state"] == "awaiting_approval", d.get("error")
+    assert all(busy for _, busy in stages[:-1]), stages
+    assert stages[-1] == ("awaiting_approval", None)
     assert app.policy.ready(d)
     assert client.post(path + "/reject").is_success
     assert client.post(path + "/pr").status_code == 409

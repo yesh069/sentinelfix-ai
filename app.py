@@ -309,7 +309,7 @@ def status(i: int):
         raise HTTPException(503, "GitHub status unavailable")
 
 
-def worker(i, action):
+def worker(i, action, *, continuing=False):
     d = get(i)
     try:
         if action == "investigate" and d.get("function"):
@@ -407,17 +407,21 @@ def worker(i, action):
         if action in ("validate", "investigate", "patch"):
             d["state"] = "validation_failed" if action == "validate" else "failed"
         event = d["error"]
-    d.pop("busy", None)
+    # Polling clients must not see an idle row between automatic stages.
+    if continuing and not d.get("error"):
+        d["busy"] = "autofix"
+    else:
+        d.pop("busy", None)
     with lock:
         save(d, event)
 
 
 def autofix(i):
-    worker(i, "investigate")
+    worker(i, "investigate", continuing=True)
     for action in ("patch", "validate"):
         with lock:
             row = get(i)
-            if row.get("busy") or row.get("error"):
+            if row.get("busy") != "autofix" or row.get("error"):
                 return
             if action == "patch" and not row.get("function"):
                 if row["state"] != "investigating":
@@ -440,7 +444,7 @@ def autofix(i):
                 row["state"] = "validating"
             row["busy"] = action
             save(row, action.capitalize() + " started")
-        worker(i, action)
+        worker(i, action, continuing=action == "patch")
 
 
 @app.post("/api/incidents/{i}/{action}")
