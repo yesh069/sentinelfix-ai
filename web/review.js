@@ -48,12 +48,12 @@ function supplement(d) {
         ? `<p><a href="${encodeURI(d.hosted_url)}" target="_blank" rel="noopener">Open hosted job ↗</a></p>`
         : "") + checks(d)
     );
-  if (tab === 3 || tab === 4)
+  if (!tour && (tab === 3 || tab === 4))
     return '<button id="verify">Check review and audit status</button><p id="verification" role="status"></p>';
   return "";
 }
 function actions(d) {
-  if (d.busy) return "";
+  if (tour || d.busy) return "";
   if (d.state === "detected" && d.key)
     return '<button data-action="autofix">Run through validation</button>';
   if (
@@ -75,13 +75,20 @@ function analytics() {
     (d) => (Date.parse(d.audit.at(-1).time) - Date.parse(d.created)) / 1000,
   );
   const days = Array.from({ length: 7 }, (_, i) =>
-    new Date(Date.now() - (6 - i) * 86400000).toISOString().slice(0, 10),
+    new Date(
+      (tour
+        ? Math.max(...rows.map((x) => Date.parse(x.created)))
+        : Date.now()) -
+        (6 - i) * 86400000,
+    )
+      .toISOString()
+      .slice(0, 10),
   );
   const trend = days.map(
     (day) => rows.filter((x) => x.created.startsWith(day)).length,
   );
   show(
-    `<h2>Incident trends</h2><p>${rows.length} loaded · ${closed.length} resolved · ${demo() ? "simulated" : "connected"}</p><h3>Mean resolution time</h3><b>${seconds.length ? Math.round(seconds.reduce((a, b) => a + b, 0) / seconds.length) + " seconds" : "No completed incidents"}</b><h3>New incidents · UTC</h3>${days.map((day, i) => `<div class="row event">${day}<meter aria-label="${day}" max="${Math.max(1, ...trend)}" value="${trend[i]}"></meter>${trend[i]}</div>`).join("")}`,
+    `<h2>Incident trends</h2><p>${rows.length} loaded · ${closed.length} resolved · ${tour ? "recorded" : demo() ? "simulated" : "connected"}</p><h3>Mean resolution time</h3><b>${seconds.length ? Math.round(seconds.reduce((a, b) => a + b, 0) / seconds.length) + " seconds" : "No completed incidents"}</b><h3>New incidents · UTC</h3>${days.map((day, i) => `<div class="row event">${day}<meter aria-label="${day}" max="${Math.max(1, ...trend)}" value="${trend[i]}"></meter>${trend[i]}</div>`).join("")}`,
   );
 }
 function printReport(d) {

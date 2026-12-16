@@ -44,7 +44,45 @@ function error(e) {
   $("#error").textContent = e.message;
   setTimeout(() => ($("#error").textContent = ""), 6000);
 }
+let tour = false;
+async function openTour() {
+  const names = [
+    "judges-review",
+    "live-review",
+    "sample-report",
+    "hosted-function",
+  ];
+  const entries = await Promise.all(
+    names.map(async (name) => {
+      const r = await fetch("/tour/" + name + ".json");
+      if (!r.ok) throw Error("Tour unavailable");
+      return r.json();
+    }),
+  );
+  tour = true;
+  $("#add").textContent = "Explore guide (PDF)";
+  $("#add").onclick = () => window.open("/guide.pdf", "_blank", "noopener");
+  $("#files").onclick = () =>
+    window.open(
+      "https://github.com/yesh069/sentinelfix-ai",
+      "_blank",
+      "noopener",
+    );
+  $("#settings").textContent = "Operator sign in";
+  $("#settings").onclick = () => location.assign("/?operator");
+  return {
+    target: "Public tour",
+    ai: "Recorded",
+    items: entries.map((report, i) => ({ ...report, id: 101 + i, report })),
+  };
+}
 async function api(path = "", body) {
+  if (tour) {
+    if (!path && !body) return data;
+    if (path === "/" + selected + "/report" && !body)
+      return data.items.find((d) => d.id === selected).report;
+    throw Error("Public tour is read-only");
+  }
   const r = await fetch(
     path.startsWith("/api/") ? path : "/api/incidents" + path,
     {
@@ -59,9 +97,21 @@ async function api(path = "", body) {
     },
   );
   if (r.status === 401) {
+    if (
+      !path &&
+      !body &&
+      !key &&
+      !new URLSearchParams(location.search).has("operator")
+    ) {
+      try {
+        return await openTour();
+      } catch (err) {
+        if (tour) throw err;
+      }
+    }
     key = await new Promise((resolve) => {
       show(
-        '<h2>Console access</h2><form id="login"><label>Operator key<input type="password" autocomplete="off" required></label><button type="submit" class="primary">Sign in</button></form>',
+        '<h2>Console access</h2><a href="/">Return to public tour</a><form id="login"><label>Operator key<input type="password" autocomplete="off" required></label><button type="submit" class="primary">Sign in</button></form>',
       );
       const input = $("#login input");
       input.focus();
@@ -94,8 +144,14 @@ async function refresh(follow = false) {
     selected ??= rows[0]?.id;
     const d = rows.find((x) => x.id === selected);
     if (follow && d) tab = Math.min(3, stage(d));
-    $("#mode").textContent = demo() ? "● Local demo" : "● GitHub";
-    $("#sub").textContent = data.target + "  /  " + data.ai + " investigation";
+    $("#mode").textContent = tour
+      ? "Public tour"
+      : demo()
+        ? "● Local demo"
+        : "● GitHub";
+    $("#sub").textContent = tour
+      ? "Four recorded cases | Read-only | Includes one local simulation"
+      : data.target + "  /  " + data.ai + " investigation";
     const open = rows.filter((x) => x.state !== "merged");
     $("#metrics").innerHTML = [
       ["◎", "Open incidents", open.length],
@@ -105,7 +161,11 @@ async function refresh(follow = false) {
         "Awaiting approval",
         open.filter((x) => x.state === "awaiting_approval").length,
       ],
-      ["✓", demo() ? "Simulated merges" : "Merged", rows.length - open.length],
+      [
+        "✓",
+        tour ? "Merged records" : demo() ? "Simulated merges" : "Merged",
+        rows.length - open.length,
+      ],
     ]
       .map(
         ([icon, label, n]) =>
@@ -151,25 +211,27 @@ const events = (rows) =>
     .join("");
 function detail(d) {
   if (!d) {
-    $("#detail").innerHTML = '<p class="pad">Create an incident to begin.</p>';
+    $("#detail").innerHTML =
+      '<p class="pad">Create an incident to begin. <a href="/">Explore recorded cases</a></p>';
     return;
   }
   const a = d.analysis,
     p = d.patch,
     r = d.runs,
     pr = d.pr;
-  const [action, label] =
-    {
-      detected: ["investigate", "Investigate"],
-      failed: ["investigate", "Retry investigation"],
-      investigating: ["patch", "Generate patch"],
-      patch_proposed: ["validate", "Validate · " + data.validator],
-      validation_failed: ["validate", "Retry validation"],
-      awaiting_approval: pr
-        ? ["approve", "Approve patch"]
-        : ["pr", demo() ? "Create simulated PR" : "Create GitHub PR"],
-      approved: ["merge", demo() ? "Simulate merge" : "Merge on GitHub"],
-    }[d.state] || [];
+  const [action, label] = tour
+    ? []
+    : {
+        detected: ["investigate", "Investigate"],
+        failed: ["investigate", "Retry investigation"],
+        investigating: ["patch", "Generate patch"],
+        patch_proposed: ["validate", "Validate · " + data.validator],
+        validation_failed: ["validate", "Retry validation"],
+        awaiting_approval: pr
+          ? ["approve", "Approve patch"]
+          : ["pr", demo() ? "Create simulated PR" : "Create GitHub PR"],
+        approved: ["merge", demo() ? "Simulate merge" : "Merge on GitHub"],
+      }[d.state] || [];
   let body = "";
   if (tab === 0)
     body =
@@ -208,6 +270,9 @@ function detail(d) {
       "<h3>Residual risk</h3><p>" +
       d.risk +
       "</p>";
+  if (tab === 3 && tour && !pr)
+    body =
+      "<p>This run stopped after validation. No pull request was created.</p>";
   if (tab === 3 && pr)
     body = `<h3>${pr.url ? '<a href="' + encodeURI(pr.url) + '" target="_blank" rel="noopener">' + pr.label + "</a>" : pr.label}</h3><p>${d.branch} → ${pr.base_ref || "main"}</p><h3>${d.approval ? "Approved by " + d.approval.actor : "Human approval required"}</h3><p>${d.risk} ${demo() ? "This simulation changes no remote files." : ""}</p>`;
   if (tab === 4) body = events([d]);
@@ -255,6 +320,7 @@ document.onclick = async (e) => {
   if (!b || loading) return;
   const x = b.dataset;
   try {
+    if (tour && ["files", "settings", "add"].includes(b.id)) return;
     await extra(b);
     if (b.id === "connection") {
       const r = await api("/api/ready");
@@ -267,7 +333,9 @@ document.onclick = async (e) => {
     }
     if (x.id) {
       selected = +x.id;
-      tab = Math.min(3, stage(data.items.find((d) => d.id === selected)));
+      tab = tour
+        ? 0
+        : Math.min(3, stage(data.items.find((d) => d.id === selected)));
       await refresh();
       if (innerWidth < 850) $("#detail").scrollIntoView();
     }

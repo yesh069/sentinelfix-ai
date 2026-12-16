@@ -8,3 +8,4 @@
 !examples
 !examples/*.py
 **/__pycache__
+!docs/*.json

@@ -4,6 +4,7 @@ COPY requirements.txt .
 RUN apk upgrade --no-cache && pip install --no-cache-dir -r requirements.txt && python -m pip uninstall -y pip && mkdir data && chown 65534:65534 data
 COPY *.py ./
 COPY web ./web
+COPY docs/*.json ./web/tour/
 COPY fixtures ./fixtures
 COPY examples ./examples
 ENV VALIDATOR=github
