@@ -1,8 +1,11 @@
+import base64
 import os
 import re
-import base64
-import httpx
 
+import httpx
+from dotenv import load_dotenv
+
+load_dotenv()
 repo = os.getenv("GITHUB_REPO", "")
 token = os.getenv("GITHUB_TOKEN", "")
 if repo and not re.fullmatch(r"[\w-]+/[\w.-]+", repo):
@@ -74,5 +77,13 @@ def merge(pr):
         or not github("GET", "branches/main")["protected"]
     ):
         raise ValueError()
+    checks = github("GET", f"commits/{pr['sha']}/check-runs?per_page=100")
+    runs = checks["check_runs"]
+    if (
+        not runs
+        or len(runs) != checks["total_count"]
+        or any(run["conclusion"] != "success" for run in runs)
+    ):
+        raise ValueError("Required CI evidence unavailable")
     if not github("PUT", path + "/merge", sha=pr["sha"])["merged"]:
         raise ValueError()

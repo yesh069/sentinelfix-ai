@@ -1,5 +1,5 @@
-import subprocess
 import json
+import subprocess
 import uuid
 
 checks = {"Tests", "Bandit", "Secrets", "Dependencies"}
@@ -50,9 +50,26 @@ def validate(p):
 
 
 def passed(r):
+    try:
+        return _complete(r)
+    except (TypeError, KeyError, AttributeError):
+        return False
+
+
+def _complete(r):
     return (
         all(set(r.get(s, {})) == checks for s in ("before", "after"))
+        and r["before"]["Bandit"].get("status") in (0, 1)
+        and r["before"]["Tests"].get("status") == 1
+        and r["before"]["Dependencies"].get("ok") is True
+        and "1 failed, 1 passed" in r["before"]["Tests"]["output"]
+        and "2 passed" in r["after"]["Tests"]["output"]
         and "test_regression" in r["before"]["Tests"]["output"]
         and not r["before"]["Tests"]["ok"]
+        and all(
+            isinstance(c["output"], str) and c["command"] and type(c["ok"]) is bool
+            for s in ("before", "after")
+            for c in r[s].values()
+        )
         and all(c["ok"] is True for c in r["after"].values())
     )

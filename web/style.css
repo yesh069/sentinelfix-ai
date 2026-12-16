@@ -102,7 +102,7 @@ nav button,
 .tabs button {
   border: 0;
   border-radius: 0;
-  color: #64718a;
+  color: #53617a;
   height: 100%;
   padding: 0 4px;
 }
@@ -140,7 +140,7 @@ p {
 }
 span,
 time {
-  color: #68758a;
+  color: #526079;
 }
 #metrics {
   display: grid;
@@ -203,7 +203,7 @@ article {
   min-width: 0;
   overflow: hidden;
 }
-aside .row {
+aside > .row {
   padding: 17px 19px;
 }
 select {
@@ -260,7 +260,7 @@ textarea {
 .steps div {
   flex: 1;
   font-size: 12px;
-  color: #69768d;
+  color: #526079;
   border-top: 4px solid #e8eaf2;
   padding-top: 6px;
 }

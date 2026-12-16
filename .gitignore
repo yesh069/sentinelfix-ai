@@ -6,3 +6,8 @@ __pycache__/
 .pytest_cache/
 node_modules/
 *.zip
+.coverage
+coverage.xml
+edit.tmp
+.mypy_cache/
+.ruff_cache/

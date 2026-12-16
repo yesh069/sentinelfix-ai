@@ -1,9 +1,27 @@
 import ast
-from pathlib import Path
 from difflib import unified_diff
+from pathlib import Path
 
 # Only bundled examples may supply executable text.
 cases = {
+    "config": (
+        "Verbose error details enabled",
+        "Medium",
+        "CWE-209",
+        "ConfigurationAlert config.py:2",
+        "show_details enables diagnostics in all environments. Restrict details to development.",
+        '    return environment == "development"',
+        """from service import show_details
+
+
+def test_normal():
+    assert show_details("development")
+
+
+def test_regression():
+    assert not show_details("production")
+""",
+    ),
     "catalog": (
         "Unsafe product search query",
         "Critical",
@@ -97,8 +115,12 @@ def proposal(key):
     _, _, _, log, reason, fix, tests = cases[key]
     path = f"fixtures/{key}.py"
     before = Path(path).read_text()
-    line = ast.parse(before).body[-1].body[0].lineno
-    assert log.endswith(f"{key}.py:{line}")
+    function = ast.parse(before).body[-1]
+    if not isinstance(function, ast.FunctionDef):
+        raise ValueError("Fixture shape mismatch")
+    line = function.body[0].lineno
+    if not log.endswith(f"{key}.py:{line}"):
+        raise ValueError("Source mismatch")
     rows = before.splitlines()
     source = rows[line - 1]
     rows[line - 1] = fix

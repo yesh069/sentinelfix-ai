@@ -1,24 +1,29 @@
+import hashlib
 import json
 import os
 import secrets
 import sqlite3
 import threading
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from contextlib import closing
+
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-load_dotenv()
-import repository as git
+import operations
+import policy
 import provider
+import repository as git
 import sandbox
 from cases import cases, proposal
 
+load_dotenv()
 app = FastAPI(docs_url=None, redoc_url=None)
 admin = os.getenv("ADMIN_KEY", "")
 if git.repo and (len(admin) < 32 or not git.token):
@@ -31,15 +36,7 @@ lock = threading.RLock()
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    if request.url.path.startswith("/api/"):
-        if request.headers.get("x-console") != "1":
-            return JSONResponse({"detail": "Console header required"}, 403)
-        if admin and not secrets.compare_digest(
-            request.headers.get("authorization", "").encode(),
-            ("Bearer " + admin).encode(),
-        ):
-            return JSONResponse({"detail": "Admin key required"}, 401)
-    response = await call_next(request)
+    response = await operations.monitor(request, call_next, admin)
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; frame-ancestors 'none'; object-src 'none'"
     )
@@ -52,15 +49,37 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def bad_input(request, exc):
+    return JSONResponse(
+        {"detail": "Invalid input. Use a scenario or up to 32000 characters."}, 422
+    )
+
+
+@app.get("/health")
+def health():
+    return {"status": "online"}
+
+
+@app.get("/api/ready")
+def ready():
+    return operations.readiness(db)
+
+
+@app.get("/api/metrics")
+def metrics():
+    return dict(
+        **operations.stats,
+        busy=sum(bool(d.get("busy")) for d in all_rows() if d["target"] == target),
+    )
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
 
 def all_rows():
     with closing(sqlite3.connect(db)) as c:
-        c.execute(
-            "CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY, payload TEXT)"
-        )
         return [
             json.loads(r[0])
             for r in c.execute("SELECT payload FROM incidents ORDER BY id DESC")
@@ -90,7 +109,16 @@ class Input(BaseModel):
 
 
 @app.post("/api/incidents")
-def create(body: Input):
+def create(
+    body: Input, idempotency_key: str | None = Header(default=None, max_length=96)
+):
+    if not body.case and not body.log.strip() or body.case and body.log.strip():
+        raise HTTPException(422, "Provide one scenario or log")
+    request_key = (
+        hashlib.sha256(idempotency_key.encode()).hexdigest()
+        if isinstance(idempotency_key, str)
+        else None
+    )
     with lock:
         matches = [
             k
@@ -107,10 +135,20 @@ def create(body: Input):
             else ("Unrecognized incident", "Unknown", "", "No unique fixture match")
         )
         rows = all_rows()
+        if request_key:
+            for previous in rows:
+                if (
+                    previous["target"] == target
+                    and previous.get("request_key") == request_key
+                ):
+                    if previous["key"] != key:
+                        raise HTTPException(409, "Duplicate request key")
+                    return previous
         i = rows[0]["id"] + 1 if rows else 101
         return save(
             dict(
                 id=i,
+                request_key=request_key,
                 key=key,
                 title=title,
                 severity=severity,
@@ -121,7 +159,13 @@ def create(body: Input):
                 target=target,
                 audit=[],
                 created=now(),
-                category="Unknown" if not key else "Security" if cwe else "Functional",
+                category="Misconfiguration"
+                if key == "config"
+                else "Unknown"
+                if not key
+                else "Security"
+                if cwe
+                else "Functional",
                 risk="Fixture-only tests. No live CVE feed or full repository coverage. Review deployment impact.",
             ),
             "Incident detected",
@@ -129,12 +173,21 @@ def create(body: Input):
 
 
 @app.get("/api/incidents")
-def listing():
+def listing(
+    q: str = "", offset: int = Query(0, ge=0), limit: int = Query(500, ge=1, le=500)
+):
+    rows = [
+        d
+        for d in all_rows()
+        if d["target"] == target
+        and q.lower() in (d["title"] + " " + d["key"] + " " + d["state"]).lower()
+    ]
     return dict(
         target=target,
         ai="Advisory model" if provider.endpoint else "Deterministic",
         scenarios={k: v[0] for k, v in cases.items()},
-        items=[d for d in all_rows() if d["target"] == target],
+        items=rows[offset : offset + limit],
+        total=len(rows),
     )
 
 
@@ -155,7 +208,9 @@ def worker(i, action):
     try:
         if action == "investigate":
             p = proposal(d["key"])
-            d["analysis"] = {k: p[k] for k in ("path", "line", "source", "reason")}
+            d["analysis"] = {
+                k: p[k] for k in ("path", "line", "source", "reason", "before")
+            }
             d["analysis"]["confidence"] = (
                 "High for fixture"
                 if d["origin"] == "Demo"
@@ -169,6 +224,8 @@ def worker(i, action):
         elif action == "validate":
             d["runs"] = sandbox.validate(d["patch"])
             d.setdefault("history", []).append(d["runs"])
+            d["validated"] = policy.digest(d["patch"])
+            d["risk"] = policy.assess(d)
             d["state"] = (
                 "awaiting_approval"
                 if sandbox.passed(d["runs"])
@@ -222,7 +279,7 @@ def advance(i: int, action: str, jobs: BackgroundTasks, request: Request):
         elif action == "validate" and state in ("patch_proposed", "validation_failed"):
             d.pop("runs", None)
             d["state"] = "validating"
-        elif action in ("pr", "approve", "merge") and sandbox.passed(d.get("runs", {})):
+        elif action in ("pr", "approve", "merge") and policy.ready(d):
             if (
                 action == "approve"
                 and state == "awaiting_approval"
@@ -245,6 +302,7 @@ def advance(i: int, action: str, jobs: BackgroundTasks, request: Request):
                     and state == "approved"
                     and d.get("approval")
                     and d.get("pr")
+                    and d["approval"]["revision"] == d["pr"].get("sha", d["branch"])
                 )
             ):
                 raise HTTPException(409, "Review gate blocked")
@@ -255,6 +313,7 @@ def advance(i: int, action: str, jobs: BackgroundTasks, request: Request):
         return save(d, action.capitalize() + " started")
 
 
+operations.migrate(db)
 rows = all_rows()
 for row in rows:
     if row.pop("busy", None):
@@ -267,5 +326,5 @@ for row in rows:
         save(row, row["error"])
 if not rows and not git.repo:
     for key in reversed(cases):
-        create(Input(case=key))
+        create(Input(case=key, log=""), None)
 app.mount("/", StaticFiles(directory="web", html=True))

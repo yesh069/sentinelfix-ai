@@ -33,6 +33,14 @@ const stage = (d) =>
           ? 1
           : 0;
 function error(e) {
+  if (modal.open) {
+    let message =
+      modal.querySelector("[role=alert]") || document.createElement("p");
+    message.role = "alert";
+    message.textContent = e.message;
+    $("#content").append(message);
+    return;
+  }
   $("#error").textContent = e.message;
   setTimeout(() => ($("#error").textContent = ""), 6000);
 }
@@ -48,7 +56,26 @@ async function api(path = "", body) {
     body: body && JSON.stringify(body),
   });
   if (r.status === 401) {
-    key = prompt("Enter console admin key");
+    key = await new Promise((resolve) => {
+      show(
+        '<h2>Console access</h2><form id="login"><label>Operator key<input type="password" autocomplete="off" required></label><button type="submit" class="primary">Sign in</button></form>',
+      );
+      const input = $("#login input");
+      input.focus();
+      modal.addEventListener(
+        "close",
+        () => {
+          const value = input.value;
+          input.value = "";
+          resolve(value);
+        },
+        { once: true },
+      );
+      $("#login").onsubmit = (e) => {
+        e.preventDefault();
+        modal.close();
+      };
+    });
     if (key) return api(path, body);
   }
   const j = await r.json();
@@ -88,7 +115,7 @@ async function refresh(follow = false) {
       timer = setTimeout(() => refresh(d?.busy != null), 1100);
   } catch (e) {
     error(e);
-    timer = setTimeout(() => refresh(), 5000);
+    if (!e.message.includes("key")) timer = setTimeout(() => refresh(), 5000);
   }
 }
 function inbox() {
@@ -145,7 +172,7 @@ function detail(d) {
     body =
       `<h3>Incident evidence</h3><p>${d.origin} · ${date(d.created)}</p><pre>${d.log}</pre>` +
       (a
-        ? `<h3>Root cause · ${d.cwe || d.category}</h3><p>${a.reason}</p><pre>${a.path}:${a.line}  ${escapeText(a.source)}</pre><p>Confidence · ${a.confidence}</p>${d.advice ? "<h3>Model suggestion · unverified</h3><p>" + escapeText(d.advice) + "</p>" : ""}`
+        ? `<h3>Root cause · ${d.cwe || d.category}</h3><p>${a.reason}</p><pre>${a.path}:${a.line}  ${escapeText(a.source)}</pre><p>Confidence · ${a.confidence}</p><details><summary>Explore ${a.path}</summary><pre>${escapeText(a.before || a.source)}</pre></details>${d.advice ? "<h3>Model suggestion · unverified</h3><p>" + escapeText(d.advice) + "</p>" : ""}`
         : "<h3>Source correlation pending</h3><p>Investigate this event to locate the affected Python function and review the evidence before generating a fix.</p>");
   if (tab === 1 && p)
     body = `<h3>${d.branch} · proposed</h3><p>${p.reason}</p><pre>${p.diff
@@ -181,6 +208,7 @@ function detail(d) {
   if (tab === 3 && pr)
     body = `<h3>${pr.url ? '<a href="' + encodeURI(pr.url) + '" target="_blank" rel="noopener">' + pr.label + "</a>" : pr.label}</h3><p>${d.branch} → main</p><h3>${d.approval ? "Approved by " + d.approval.actor : "Human approval required"}</h3><p>${d.risk} ${demo() ? "This simulation changes no remote files." : ""}</p>`;
   if (tab === 4) body = events([d]);
+  if (tab === 0 && a) body += `<h3>Investigation activity</h3>${events([d])}`;
   $("#detail").innerHTML =
     `<div class="pad"><div class="row"><span>INC-${d.id} &nbsp; / &nbsp; ${d.category} &nbsp; ${badge(d)}</span><small>${state(d)}</small></div><h2>${d.title}</h2><span>${d.key || "unknown"} · Python · ${d.target}</span><div class="steps">${["Detect", "Patch", "Validate", "Review", "Merge"].map((s, i) => '<div class="' + (i <= stage(d) ? "done" : "") + '">' + s + "</div>").join("")}</div></div><div class="tabs">${["Investigation", "Patch", "Validation", "Pull request", "Audit"].map((s, i) => '<button data-tab="' + i + '" class="' + (tab === i ? "active" : "") + '">' + s + "</button>").join("")}</div><div class="body">${d.error ? '<p class="badge Critical">' + d.error + "</p>" : ""}${body || "<h3>" + (d.busy ? "Working…" : "No results yet") + "</h3><p>Complete the current step to continue.</p>"}</div><footer class="row"><button id="report">↓ Report</button>${d.busy ? "<button disabled>" + d.busy + " in progress…</button>" : action ? '<button class="primary" data-action="' + action + '">' + label + " →</button>" : '<small class="ok">✓ ' + (demo() ? "Simulated merge complete" : "Merged") + "</small>"}</footer>`;
 }
@@ -197,7 +225,7 @@ $("#add").onclick = () =>
             '<button class="item" data-case="' + k + '">' + v + " →</button>",
         )
         .join("") +
-      '<h3>Import synthetic evidence</h3><p>Only the matched scenario is retained.</p><input type="file" id="file"><textarea id="log" maxlength="32000" placeholder="Paste log, trace or scanner text"></textarea><button id="import" class="primary">Import incident</button>',
+      '<h3>Import synthetic evidence</h3><p>Only the matched scenario is retained.</p><input type="file" aria-label="Synthetic log file" id="file"><textarea aria-label="Log text" id="log" maxlength="32000" placeholder="Paste log, trace or scanner text"></textarea><button id="import" class="primary">Import incident</button>',
   );
 $("#activity").onclick = () =>
   show("<h2>Recent activity</h2>" + events(data.items));
@@ -210,6 +238,7 @@ $("#settings").onclick = () =>
       " · fixture templates<h3>Validation</h3>Docker · pytest · Bandit · local AST checks. CVE feed unavailable.<p>Configure integrations in .env and restart the server.</p>",
   );
 $("#home").onclick = () => {
+  modal.close();
   $("#search").value = "";
   $("#filter").selectedIndex = 0;
   inbox();
@@ -241,9 +270,10 @@ document.onclick = async (e) => {
           : { log: file ? await file.text() : $("#log").value },
       );
       selected = d.id;
-      modal.close();
-      $("#home").onclick();
+      $("#search").value = "";
+      $("#filter").selectedIndex = 0;
       await refresh(true);
+      modal.close();
     }
     if (x.action) {
       if (
